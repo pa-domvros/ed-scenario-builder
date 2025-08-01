@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title data-lang-key="appTitle">Educational Scenario Builder</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Georgia&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Georgia', serif; color: #3e2723; }
+        .screen-bg { background-color: #f5f5dc; }
+        .bg-primary { background-color: #5d4037; }
+        .text-primary-content { color: #f5f5dc; }
+        .bg-accent { background-color: #8db596; }
+        .text-accent-content { color: #3e2723; }
+        .border-primary { border-color: #5d4037; }
+        .border-accent { border-color: #8db596; }
+        .plan-block { border: 1px solid #dcd2b7; transition: box-shadow 0.3s ease; }
+        .plan-block:hover { box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
+        .plan-block.dragging { opacity: 0.5; border: 2px dashed #5d4037; }
+        .activity-step, .teaching-hour { page-break-inside: avoid; }
+        .intro-frame { background-color: #fdfcf7; border: 1px solid #dcd2b7; padding: 2rem; box-shadow: 0 0 0 8px #fdfcf7, 0 0 0 10px #dcd2b7; max-width: 800px; }
+        .modal-container { transition: opacity 0.3s ease; }
+        .modal-content { max-height: 90vh; }
+        @media print {
+            body { counter-reset: page; background-color: white !important; }
+            body * { visibility: hidden; }
+            #print-area, #print-area * { visibility: visible; }
+            #print-area { position: absolute; left: 0; top: 0; width: 100%; }
+            .no-print { display: none !important; }
+            .plan-block { page-break-inside: avoid; box-shadow: none !important; border: none !important; padding-bottom: 1rem; border-bottom: 1px solid #eee !important; }
+            .hide-on-print { display: none !important; }
+            .footer-credit-print { position: fixed; bottom: 0; width: 100%; text-align: center; visibility: visible; background: none; color: #3e2723 !important; }
+            h3, h4, h5 { page-break-after: avoid; }
+            .print-value { white-space: pre-wrap; word-wrap: break-word; }
+        }
+        @page { size: A4; margin: 1in; @bottom-center { content: "Page " counter(page); font-family: 'Georgia', serif; font-size: 10pt; color: #3e2723; } }
+    </style>
+</head>
+<body class="flex flex-col min-h-screen screen-bg">
+
+    <div id="introduction-page" class="flex-grow flex flex-col items-center justify-center p-4">
+        <div class="intro-frame text-center rounded">
+            <h1 class="text-3xl font-bold text-primary mb-4" data-lang-key="appTitle">Δημιουργός Εκπαιδευτικών Σεναρίων</h1>
+            <div class="text-right mb-6">
+                <select id="intro-language-switcher" class="bg-white border border-accent text-gray-800 p-2 rounded-lg">
+                    <option value="en">English</option>
+                    <option value="el" selected>Ελληνικά</option>
+                    <option value="fr">Français</option>
+                    <option value="de">Deutsch</option>
+                </select>
+            </div>
+            <p class="mb-4 text-center" data-lang-key="introText1"></p>
+            <p class="mb-6 text-center" data-lang-key="introText2"></p>
+            
+            <div class="text-left mt-8">
+                <p data-lang-key="introSignature1"></p>
+                <p data-lang-key="introSignature2"></p>
+                <p data-lang-key="introSignature3"></p>
+                <p data-lang-key="introSignature4"></p>
+                <p data-lang-key="introSignature5"></p>
+            </div>
+
+            <button id="enter-app-btn" class="mt-8 bg-primary text-primary-content font-bold py-3 px-8 rounded-lg hover:opacity-90 transition text-lg" data-lang-key="enterApp">Είσοδος</button>
+        </div>
+    </div>
+
+    <div id="app-container" class="hidden flex-grow flex flex-col">
+        <header class="bg-primary text-primary-content p-4 shadow-md no-print">
+            <div class="container mx-auto">
+                <div class="flex justify-between items-center">
+                    <h1 class="text-2xl font-bold" data-lang-key="appTitle">Educational Scenario Builder</h1>
+                    <div class="flex items-center space-x-4">
+                        <button id="evaluation-btn" class="bg-accent text-accent-content font-bold py-2 px-4 rounded-lg hover:opacity-90 transition">Αξιολόγηση Σεναρίου</button>
+                        <button id="new-plan-btn" class="bg-accent text-accent-content font-bold py-2 px-4 rounded-lg hover:opacity-90 transition" data-lang-key="newScenario">New Scenario</button>
+                        <button id="print-btn" class="bg-accent text-accent-content font-bold py-2 px-4 rounded-lg hover:opacity-90 transition" data-lang-key="printPDF">Print to PDF</button>
+                        <select id="language-switcher" class="bg-white text-gray-800 p-2 rounded-lg">
+                            <option value="en">English</option>
+                            <option value="el" selected>Ελληνικά</option>
+                            <option value="fr">Français</option>
+                            <option value="de">Deutsch</option>
+                        </select>
+                    </div>
+                </div>
+                <p id="credit-line" class="italic text-xs text-center mt-2"></p>
+            </div>
+        </header>
+
+        <div class="flex-grow container mx-auto p-4 flex flex-col md:flex-row gap-8">
+            <aside class="w-full md:w-1/4 lg:w-1/5 no-print">
+                <div class="bg-white p-4 rounded-lg shadow-lg sticky top-4">
+                    <h2 class="text-xl font-bold mb-4 border-b pb-2 border-primary" data-lang-key="blockLibrary">Block Library</h2>
+                    <div class="space-y-2">
+                        <button class="block-adder w-full text-left bg-accent text-accent-content p-2 rounded-md hover:opacity-90" data-block-type="basicInfo" data-lang-key="basicInfo">Scenario Identity</button>
+                        <button class="block-adder w-full text-left bg-accent text-accent-content p-2 rounded-md hover:opacity-90" data-block-type="studentProfile" data-lang-key="studentProfile">Student Profile</button>
+                        <button class="block-adder w-full text-left bg-accent text-accent-content p-2 rounded-md hover:opacity-90" data-block-type="languageLevel" data-lang-key="languageLevel">Language Proficiency Level</button>
+                        <button class="block-adder w-full text-left bg-accent text-accent-content p-2 rounded-md hover:opacity-90" data-block-type="rationale" data-lang-key="rationale">Scenario Rationale</button>
+                        <button class="block-adder w-full text-left bg-accent text-accent-content p-2 rounded-md hover:opacity-90" data-block-type="learningOutcomes" data-lang-key="learningOutcomes">Expected Learning Outcomes</button>
+                        <button class="block-adder w-full text-left bg-accent text-accent-content p-2 rounded-md hover:opacity-90" data-block-type="detailedDescription" data-lang-key="detailedDescription">Detailed Description</button>
+                        <button class="block-adder w-full text-left bg-accent text-accent-content p-2 rounded-md hover:opacity-90" data-block-type="evaluationImpact" data-lang-key="evaluationImpact">Evaluation & Impact</button>
+                        <button class="block-adder w-full text-left bg-accent text-accent-content p-2 rounded-md hover:opacity-90" data-block-type="proposals" data-lang-key="proposals">Proposals & Extensions</button>
+                        <button class="block-adder w-full text-left bg-accent text-accent-content p-2 rounded-md hover:opacity-90" data-block-type="bibliography" data-lang-key="bibliography">Bibliography</button>
+                        <button class="block-adder w-full text-left bg-accent text-accent-content p-2 rounded-md hover:opacity-90" data-block-type="worksheets" data-lang-key="worksheets">Worksheets</button>
+                    </div>
+                </div>
+            </aside>
+
+            <main id="canvas" class="w-full md:w-3/4 lg:w-4/5">
+                <div id="print-area" class="bg-white p-6 rounded-lg shadow-lg min-h-[600px] space-y-6">
+                     <div id="canvas-placeholder" class="text-center text-gray-400 py-20">
+                        <h3 class="text-2xl" data-lang-key="canvasTitle">Your Educational Scenario</h3>
+                        <p data-lang-key="canvasInstruction">Select blocks from the library to start building your scenario.</p>
+                    </div>
+                </div>
+            </main>
+        </div>
+        
+        <footer class="text-center p-4 mt-8 no-print">
+            <p id="footer-text" class="italic text-sm"></p>
+        </footer>
+    </div>
+    
+    <div id="verb-catalog-modal" class="modal-container fixed inset-0 bg-black bg-opacity-60 items-center justify-center p-4 hidden">
+        <div class="modal-content bg-white p-6 rounded-lg shadow-xl w-full max-w-4xl overflow-y-auto">
+            <div class="flex justify-between items-center border-b pb-2 mb-4">
+                <h2 class="text-2xl font-bold text-primary">Κατάλογος Ρημάτων για τη Διατύπωση Στόχων</h2>
+                <button class="close-modal-btn text-3xl font-bold text-gray-500 hover:text-gray-800">&times;</button>
+            </div>
+            <div class="space-y-6">
+                <div>
+                    <h3 class="text-xl font-semibold mb-2">1. Διατύπωση Στόχων ανάλογα με τα Επίπεδα Μάθησης</h3>
+                    <div class="overflow-x-auto">
+                        <table class="min-w-full border">
+                            <thead class="bg-gray-100"><tr><th class="border p-2">Επίπεδο</th><th class="border p-2">Ρήματα - Συμπεριφορές</th><th class="border p-2">Δραστηριότητες - Τεχνικές</th></tr></thead>
+                            <tbody>
+                                <tr class="border"><td class="border p-2 font-bold">ΓΝΩΣΗ-ΜΝΗΜΗ</td><td class="border p-2">Αναγνωρίζω, Ανακαλώ, Αναφέρω, Αντιγράφω, Απαριθμώ, Αφηγήσου, Επιλέγω, Θυμάμαι, Κάνω δήλωση, Ονομάζω, Ορίζω, Περιγράφω</td><td class="border p-2">Αντιγραφές, Απαριθμήσεις, Επαναλήψεις, Επισημάνσεις</td></tr>
+                                <tr class="border"><td class="border p-2 font-bold">ΚΑΤΑΝΟΗΣΗ</td><td class="border p-2">Αναπαριστώ, Δείχνω, Διατυπώνω, Συλλογίζομαι, Δίνω παραδείγματα, Επαναπροσδιορίζω, Επεξηγώ, Ερμηνεύω, Κάνω περίληψη, Μεταφράζω, Προβλέπω, Συγκρίνω, Ταξινομώ, Υποθέτω</td><td class="border p-2">Κατάταξη εννοιών, Επεξεργασία εννοιών, Επιβεβαίωση των θέσεων/σχέσεων, Οπτικές αναπαραστάσεις (εννοιολογ. χάρτες, διαγράμματα ροής, αναλογίες, πίνακες)</td></tr>
+                                <tr class="border"><td class="border p-2 font-bold">ΕΦΑΡΜΟΓΗ</td><td class="border p-2">Αναγνωρίζω, Αποδεικνύω, Αξιοποιώ, Αποφασίζω, Δραματοποιώ, Επιδεικνύω, Επιλύω, Επιλέγω, Κάνω χρήση, Κωδικοποιώ, Λύνω (ένα πρόβλημα), Μεταδίδω, Οργανώνω, Πραγματοποιώ, Προβάλλω, Προετοιμάζω, Προσαρμόζω, Προσδιορίζω, Σκιαγραφώ, Συστηματοποιώ</td><td class="border p-2">Συζήτηση / Διάλογος, Αλγόριθμοι, Παρόμοιες καταστάσεις, Γνωστική μαθητεία, Δημιουργία πρότυπων από φράσεις/δράσεων, Mελέτες περιπτώσεων, Εποικοδομητική / Μοντελοποίηση, Υποστηριζόμενη πρακτική εφαρμογή</td></tr>
+                                <tr class="border"><td class="border p-2 font-bold">ΑΝΑΛΥΣΗ</td><td class="border p-2">Διαπιστώσεις, Αναδομώ, Αναλύω, Αντιπαραβάλλω, Αποκωδικοποιώ, Διακρίνω, Διαφοροποιώ, Κατηγοριοποιώ, Παρατηρώ, Συσχετίζω, Ταξινομώ, Υποδιαιρώ, Υποθέτω</td><td class="border p-2">Ασκήσεις αλληλεπίδρασης, Διαλογικές τοποθετήσεις- Συζητήσεις, Καταστάσεις λήψης αποφάσεων, Παρουσίαση και σύγκριση ιδεών, απόψεων, Συλλογικές μαθησιακές δραστηριότητες</td></tr>
+                                <tr class="border"><td class="border p-2 font-bold">ΑΞΙΟΛΟΓΗΣΗ-ΚΡΙΤΙΚΗ</td><td class="border p-2">Αιτιολογώ, Αξιολογώ, Ασκώ κριτική, Βρίσκω, Εκτιμώ, Ελέγχω λάθη, Επιλέγω, Επαληθεύω, Επιλύω, Ζυγίζω (μεταφορικά), Ιεραρχώ, Μετρώ, Υποστηρίζω (Συν/ένιω)</td><td class="border p-2">Άσκηση κριτικής, Διαλογικές αντιπαραθέσεις - Συζητήσεις, Καταστάσεις λήψης αποφάσεων, Παρουσίαση και σύγκριση ιδεών, απόψεων, Συλλογικές μαθησιακές δραστηριότητες</td></tr>
+                                <tr class="border"><td class="border p-2 font-bold">ΣΥΝΘΕΣΗ-ΔΗΜΙΟΥΡΓΙΑ</td><td class="border p-2">Ανακαλύπτω, Αναπαριστώ εικονικά, Αναπτύσσω, Βελτιώνω, Δημιουργώ, Δημιουργώ φανταστικά, Δημιουργώ όραμα, Διαγράφω, Διαμορφώνω, Ελέγχω, Ελαχιστοποιώ, Ενώνω, Επινοώ, Επεξεργάζομαι, Οργανώνω, Παράγω γνώση/έργο, Προτείνω, Πρωτοτυπώ, Συνδυάζω, Συνθέτω, Σχεδιάζω, Φαντάζομαι</td><td class="border p-2">Άσκηση κριτικής, Διαλογικές αντιπαραθέσεις - Συζητήσεις, Εικονικές αναπαραστάσεις, Ανάλυση προβλημάτων - κατανόηση φαινομένων, Καταστάσεις λήψης αποφάσεων, Μελέτες περιπτώσεων/έργων, Πρωτότυπα κείμενα / έργα, Στοχαστική δημοσιογραφία-ημερολόγιο, Συλλογικές μαθησιακές δραστηριότητες</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                 <div>
+                    <h3 class="text-xl font-semibold mb-2">2. Διατύπωση Στόχων ανάλογα με τους Τομείς Μάθησης</h3>
+                    <div class="overflow-x-auto">
+                        <table class="min-w-full border">
+                             <thead class="bg-gray-100"><tr><th class="border p-2">Τομείς Μάθησης</th><th class="border p-2">Ρήματα</th></tr></thead>
+                             <tbody>
+                                 <tr class="border"><td class="border p-2 font-bold">ΓΝΩΣΕΩΝ</td><td class="border p-2">αναγνωρίζω, επιλέγω, κατηγορώ</td></tr>
+                                 <tr class="border"><td class="border p-2 font-bold">ΔΕΞΙΟΤΗΤΩΝ</td><td class="border p-2">ακολουθώ, κατασκευάζω, εκτελώ</td></tr>
+                                 <tr class="border"><td class="border p-2 font-bold">ΣΤΑΣΕΩΝ</td><td class="border p-2">Ακολουθώ, απαντώ, αντιμετωπίζω, αντιπαραβάλλω, αποδέχομαι, απορρίπτω, διερωτώμαι, δικαιολογώ, εκτιμώ, ενθαρρύνω, επαινώ, κατασκευάζω, οργανώνω, παροτρύνω, παρουσιάζω, πείθω, προκαλώ, προτιμώ, συζητώ, συμμετέχω, συνεργάζομαι, συνθέτω, υιοθετώ, υπερασπίζομαι, υπακούω, υποστηρίζω, υπομένω</td></tr>
+                             </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+            <div class="text-center mt-6">
+                <button class="home-btn bg-primary text-primary-content font-bold py-2 px-6 rounded-lg hover:opacity-90 transition">Αρχική</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="evaluation-criteria-modal" class="modal-container fixed inset-0 bg-black bg-opacity-60 items-center justify-center p-4 hidden">
+        <div class="modal-content bg-white p-6 rounded-lg shadow-xl w-full max-w-4xl overflow-y-auto">
+            <div class="flex justify-between items-center border-b pb-2 mb-4">
+                <h2 class="text-2xl font-bold text-primary">Κριτήρια Αξιολόγησης Εκπαιδευτικού Σεναρίου</h2>
+                <button class="close-modal-btn text-3xl font-bold text-gray-500 hover:text-gray-800">&times;</button>
+            </div>
+            <div class="space-y-4 text-left">
+                <div>
+                    <h3 class="text-xl font-semibold mb-2">Σχεδιασμός σεναρίου</h3>
+                    <ul class="list-disc list-inside space-y-1">
+                        <li>Ο τίτλος του σεναρίου αποτυπώνει με ακρίβεια τη θεματική ενότητα και το περιεχόμενό του.</li>
+                        <li>Η προτεινόμενη υλικοτεχνική υποδομή και η οργάνωση της τάξης είναι κατάλληλες για το σενάριο.</li>
+                        <li>Η διάρκεια που προβλέπεται για το σενάριο επαρκεί για την υλοποίηση των προτεινόμενων δραστηριοτήτων.</li>
+                        <li>Η αξιοποίηση της ψηφιακής τεχνολογίας προάγει ουσιαστικά την πρωτοβουλία, την ερευνητική διάσταση και την ουσιώδη συνεργασία και εμπλοκή των μαθητών και δεν περιορίζεται σε μηχανιστικού τύπου ασκήσεις.</li>
+                        <li>Το σενάrio ανταποκρίνεται στους στόχους του ΕΠΣ-ΞΓ για το αντίστοιχο επίπεδο γλωσσομάθειας στο οποίο απευθύνεται και είναι κατάλληλο για την ηλικία των μαθητών.</li>
+                    </ul>
+                </div>
+                 <div>
+                    <h3 class="text-xl font-semibold mb-2">Τεκμηρίωση του σεναρίου</h3>
+                    <ul class="list-disc list-inside space-y-1">
+                        <li>Το θεωρητικό/μεθοδολογικό πλαίσιο του γραμματισμού υποστηρίζεται από τις προτεινόμενες δραστηριότητες του σεναρίου.</li>
+                        <li>Η καταγραφή του σεναρίου είναι καλοδιατυπωμένη, με σαφήνεια και ευκρίνεια.</li>
+                        <li>Τα αναμενόμενα αποτελέσματα προσδιορίζονται με σαφήνεια και εξυπηρετούνται από το προτεινόμενο σενάριο.</li>
+                        <li>H καινοτομία του σεναρίου και η προστιθέμενη αξία από την αξιοποίηση των ψηφιακών τεχνολογιών αναδεικνύονται ευκρινώς μέσα από την καταγραφή του σεναρίου.</li>
+                        <li>Γίνεται βιβλιογραφική ή/και δικτυακή τεκμηρίωση των αναφορών που περιλαμβάνει το σενάrio.</li>
+                    </ul>
+                </div>
+                 <div>
+                    <h3 class="text-xl font-semibold mb-2">Εκπαιδευτική διαδικασία</h3>
+                    <ul class="list-disc list-inside space-y-1">
+                         <li>Η αναλυτική περιγραφή του σεναρίου παρουσιάζεται με σαφήνεια και προσδιορίζονται οι ρόλοι εκπαιδευτικού και μαθητών, το είδος της κάθε δραστηριότητας, ο τρόπος υλοποίησή της, καθώς και τα αποτελέσματά της.</li>
+                        <li>Το σενάριο αξιοποιεί ποικίλες μορφές διδασκαλίας και διαφορετικά κειμενικά είδη (γραπτά, προφορικά, πολυτροπικά) που είναι κατάλληλα για τα αναμενόμενα μαθησιακά αποτελέσματα.</li>
+                        <li>Το σενάριο θέτει ένα πλαίσιο το οποίο εξασφαλίζει το ενδιαφέρον και την ενεργό εμπλοκή των μαθητών (πχ μέσα από εργασίες project, βιωματικές και διερευνητικές δραστηριότητες, κλπ).</li>
+                        <li>Τα φύλλα εργασίας που χρησιμοποιούνται στο σενάριο είναι φιλικά προς τον μαθητή, προάγουν την ενεργή εμπλοκή του και αξιοποιούν ποικίλα κείμενα (εικόνες, φωτογραφίες, διαγράμματα, πίνακες, χάρτες, κλπ).</li>
+                        <li>Η αποτίμηση και ο αντίκτυπος του σεναρίου περιγράφονται εκτενώς περιλαμβάνοντας τόσο τα θετικά σημεία όσο και τα προβλήματα που μπορεί να προκύψουν.</li>
+                    </ul>
+                </div>
+                <div>
+                    <h3 class="text-xl font-semibold mb-2">Δραστηριότητες του σεναρίου</h3>
+                    <ul class="list-disc list-inside space-y-1">
+                        <li>Οι δραστηριότητες ανταποκρίνονται στο μοντέλο των τεσσάρων πόρων με σαφή καταγραφή της αντιστοιχίας κάθε δραστηριότητας με έναν από αυτούς (αποκωδικοποίηση, χρήση, συμμετοχή, ανάλυση).</li>
+                        <li>Προτείνονται εναλλακτικές διαδρομές διδασκαλίας και δραστηριότητες αξιολόγησης του σεναρίου.</li>
+                        <li>Οι δραστηριότητες είναι διδακτικά τεκμηριωμένες (με σαφείς και κατανοητές οδηγίες και αντιστοίχιση με τα αναμενόμενα αποτελέσματα για τα οποία έχουν σχεδιαστεί).</li>
+                        <li>Υπάρχει συνοχή ανάμεσα στις δραστηριότητες, οι μεταβάσεις από τη μια δραστηριότητα στην άλλη είναι κατανοητές, ομαλές και εξυπηρετούν την επίτευξη των αναμενόμενων αποτελεσμάτων.</li>
+                        <li>Οι δραστηριότητες αξιοποιούν ψηφιακά περιβάλλοντα που καλλιεργούν τον νέο γραμματισμό και δεν αναπαράγουν παραδοσιακές μεθοδολογικές προσεγγίσεις που απλώς «εμπλουτίζονται» με τη χρήση των τεχνολογικών εργαλείων.</li>
+                    </ul>
+                </div>
+            </div>
+            <div class="text-center mt-6">
+                <button class="home-btn bg-primary text-primary-content font-bold py-2 px-6 rounded-lg hover:opacity-90 transition">Αρχική</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+    document.addEventListener('DOMContentLoaded', () => {
+        // --- STATE & ELEMENTS ---
+        const canvas = document.getElementById('canvas-placeholder').parentElement;
+        const blockAdders = document.querySelectorAll('.block-adder');
+        const languageSwitcher = document.getElementById('language-switcher');
+        const introLanguageSwitcher = document.getElementById('intro-language-switcher');
+        const creditLine = document.getElementById('credit-line');
+        const footerText = document.getElementById('footer-text');
+        const newPlanBtn = document.getElementById('new-plan-btn');
+        const printBtn = document.getElementById('print-btn');
+        const introPage = document.getElementById('introduction-page');
+        const appContainer = document.getElementById('app-container');
+        const enterAppBtn = document.getElementById('enter-app-btn');
+        let blockCounter = 0;
+        let hourCounter = 0;
+        let activityCounter = 0;
+
+        // Modals
+        const verbCatalogModal = document.getElementById('verb-catalog-modal');
+        const evaluationCriteriaModal = document.getElementById('evaluation-criteria-modal');
+        const evaluationBtn = document.getElementById('evaluation-btn');
+
+        // --- I18N: LANGUAGE DATA ---
+        const translations = {
+            en: {
+                appTitle: "Educational Scenario Builder", newScenario: "New Scenario", printPDF: "Print to PDF", blockLibrary: "Block Library", canvasTitle: "Your Educational Scenario", canvasInstruction: "Select blocks from the library to start building your scenario.", footerCredit: "<em>Tool based on a design by Panagiotis Domvros - Principal of the 1st Junior High School of Pylaia, All rights reserved 2025-26</em>", enterApp: "Enter Application",
+                introText1: "This application helps educators design detailed Foreign Language Educational Scenarios based on a structured template. Although the educational scenarios are written in Greek, you can, if you wish, write the scenario in English, German, or French by selecting the corresponding language.",
+                introText2: "Build your scenario with modular blocks, arrange them as you see fit, and print the final document to PDF. Happy writing!",
+                introSignature1: "With collegial appreciation,", introSignature2: "Panagiotis Domvros", introSignature3: "English Teacher – Theatrologist", introSignature4: "ICT Trainer", introSignature5: "Principal of the 1st Junior High School of Pylaia",
+                moveUp: "Move Up", moveDown: "Move Down", removeBlock: "Remove",
+                basicInfo: "Scenario Identity", studentProfile: "Student Profile", languageLevel: "Language Proficiency Level", rationale: "Scenario Rationale", learningOutcomes: "Expected Learning Outcomes", detailedDescription: "Detailed Description", evaluationImpact: "Evaluation & Impact", proposals: "Proposals & Extensions", bibliography: "Bibliography", worksheets: "Worksheets",
+                scenarioTitle: "Scenario Title", creator: "Creator", subject: "Subject Area", textbookLink: "Link to textbook unit", duration: "Duration", prerequisites: "Prerequisite Knowledge", studentProfile_desc: "Student Profile", languageLevel_select: "Language Proficiency Level", rationale_desc: "Scenario Rationale", outcomes_subject: "a) Subject Matter", outcomes_tech: "b) Technology Use", outcomes_process: "c) Learning Process", evaluationType: "Type of Evaluation", scenarioImpact: "Scenario Impact", proposals_desc: "Proposals & Extensions", bibliography_desc: "Bibliography", worksheets_desc: "Worksheets",
+                addHour: "Add Teaching Hour", teachingHour: "Teaching Hour", removeHour: "Remove Hour", addActivity: "Add Activity", removeActivity: "Remove Activity", activity: "Activity", activityTitle: "Activity Title", activityDuration: "Duration (minutes)", activityType: "Activity Type", classOrganization: "Class Organization", teacherRole: "Teacher's Role and Actions", studentActions: "Student's Actions", sourcesTools: "Sources - Tools", activityOutcomes: "Activity Outcomes", scenarioFor: "Educational Scenario",
+                addDescriptor: "Add Communicative Competence Descriptor", selectLevel: "Select Level", insertSelected: "Insert Selected", readingComp: "Reading Comprehension", writingProd: "Written Production and Interaction", writtenMed: "Written Mediation", listeningComp: "Listening Comprehension", oralProd: "Spoken Production and Interaction", oralMed: "Spoken Mediation",
+            },
+            el: {
+                appTitle: "Δημιουργός Εκπαιδευτικών Σεναρίων", newScenario: "Νέο Σενάριο", printPDF: "Εκτύπωση σε PDF", blockLibrary: "Βιβλιοθήκη Στοιχείων", canvasTitle: "Το Εκπαιδευτικό σας Σενάριο", canvasInstruction: "Επιλέξτε στοιχεία από τη βιβλιοθήκη για να ξεκινήσετε.", footerCredit: "<em>Εργαλείο βασισμένο σε σχεδιασμό του Παναγιώτη Δόμβρου - Διευθυντή 1ου Γυμνασίου Πυλαίας, All rights reserved 2025-26</em>", enterApp: "Είσοδος στην Εφαρμογή",
+                introText1: "Αυτή η εφαρμογή βοηθά τους/τις εκπαιδευτικούς να σχεδιάσουν λεπτομερή Εκπαιδευτικά Σενάρια Ξένων Γλωσσών με βάση ένα δομημένο πρότυπο. Αν και τα εκπαιδευτικά σενάρια γράφονται στην Ελληνική γλώσσα, υπάρχει η δυνατότητα, αν το επιθυμείτε, να συγγράψετε το σενάριο στα Αγγλικά, Γερμανικά ή Γαλλικά, επιλέγοντας την αντίστοιχη γλώσσα.",
+                introText2: "Δημιουργήστε το σενάριό σας με τμηματικά «μπλοκ», οργανώστε τα όπως θέλετε και εκτυπώστε το τελικό έγγραφο σε PDF. Καλή συγγραφή!",
+                introSignature1: "Με συναδελφική εκτίμηση,", introSignature2: "Παναγιώτης Δόμβρος", introSignature3: "Εκπαιδευτικός Αγγλικής – Θεατρολόγος", introSignature4: "Επιμορφωτής ΤΠΕ", introSignature5: "Διευθυντής 1ου Γυμνασίου Πυλαίας",
+                moveUp: "Μετακίνηση Πάνω", moveDown: "Μετακίνηση Κάτω", removeBlock: "Αφαίρεση",
+                basicInfo: "Ταυτότητα Σεναρίου", studentProfile: "Προφίλ μαθητών", languageLevel: "Επίπεδο γλωσσομάθειας", rationale: "Σκεπτικό του σεναρίου", learningOutcomes: "Αναμενόμενα μαθησιακά αποτελέσματα", detailedDescription: "Αναλυτική περιγραφή", evaluationImpact: "Αξιολόγηση και αντίκτυπος", proposals: "Προτάσεις και επεκτάσεις", bibliography: "Βιβλιογραφία", worksheets: "Φύλλα εργασίας",
+                scenarioTitle: "Τίτλος σεναρίου", scenarioTitle_placeholder: "[ο τίτλος του σεναρίου να είναι περιγραφικός και περιεκτικός π.χ. Το σχολείο των ονείρων μου]", creator: "Δημιουργός", creator_placeholder: "[όνομα και ιδιότητα του δημιουργού (π.χ. Εκπαιδευτικός Γερμανικής)]", subject: "Γνωστικό αντικείμενο", subject_placeholder: "[Επιλέγουμε αν πρόκειται για Αγγλικά, Γαλλικά, Γερμανικά ή Ιταλικά. Σε περίπτωση διαθεματικότητας καταγράφουμε και τα δύο ή περισσότερα γνωστικά αντικείμενα που εμπλέκονται.]", textbookLink: "Σύνδεση με ενότητα σχολικού εγχειριδίου", textbookLink_placeholder: "[Καταγράφουμε εφόσον υπάρχει, π.χ. Συνδέεται με το βιβλίο της Δ Δημοτικού, κεφάλαιο 5]", duration: "Χρονική διάρκεια", duration_placeholder: "[Καταγράφουμε πόσες διδακτικές ώρες διαρκεί το σενάριο (π.χ. 4-6 διδακτικές ώρες).]", prerequisites: "Προαπαιτούμενες γνώσεις των μαθητών", prerequisites_placeholder: "[Αναφέρουμε προαπαιτούμενες γνώσεις και ικανότητες των μαθητών που αποτελούν προϋπόθεση για την υλοποίηση του σεναρίου (π.χ. εξοικείωση με εργασία σε ομάδες, αναζήτηση στο διαδίκτυο)]",
+                studentProfile_desc: "Προφίλ μαθητών", studentProfile_desc_placeholder: "[Περιγράφουμε την ηλικία, το φύλο, την εθνικότητα, και το κοινωνικο-οικονομικό περιβάλλον των μαθητών.]",
+                languageLevel_select: "Επίπεδο γλωσσομάθειας", rationale_desc: "Σκεπτικό του σεναρίου/ Αιτιολόγηση των επιλογών", rationale_desc_placeholder: "[Περιγράφουμε (μέχρι 300 λέξεις) το σκεπτικό των επιλογών που έγιναν στο σχεδιασμό του συγκεκριμένου σεναρίου (π.χ. επιλογή θέματος, παιδαγωγικής προσέγγισης, διδακτικών τεχνικών, προστιθέμενη αξία ψηφιακών μέσων).]",
+                outcomes_subject: "α) Σε σχέση με το γνωστικό αντικείμενο", outcomes_subject_placeholder: "[Αντλώντας από τους αναλυτικούς δείκτες επικοινωνιακής επάρκειας, τα γλωσσικά μέσα (λεξιλόγιο, γραμματική) και τους κειμενικούς τύπους.]", outcomes_tech: "β) Σε σχέση με τη χρήση της τεχνολογίας", outcomes_tech_placeholder: "[Με αναφορά στις δεξιότητες ψηφιακού γραμματισμού που επιδιώκεται να αναπτύξουν οι μαθητές.]", outcomes_process: "γ) Σε σχέση με τη μαθησιακή διαδικασία και τις γνώσεις για τον κόσμο", outcomes_process_placeholder: "[Με αναφορά στις γνωστικές ή/και κοινωνικές δεξιότητες, τις γνώσεις για τον κόσμο, στάσεις, αξίες και πεποιθήσεις.]",
+                evaluationType: "Είδος αξιολόγησης", evaluationType_placeholder: "[Καταγράφουμε τους τρόπους αξιολόγησης: διαμορφωτική, τελική, αυτό-αξιολόγηση, ετερο-αξιολόγηση, κλπ.]", scenarioImpact: "Αντίκτυπος σεναρίου", scenarioImpact_placeholder: "[Βαθμός επίτευξης στόχων, δυσκολίες που προέκυψαν, σημεία που θα αλλάζαμε, απόψεις μαθητών, κλπ.]", proposals_desc: "Προτάσεις και διαφορετικές εκδοχές του σεναρίου", proposals_desc_placeholder: "[Προτείνουμε διαφορετικές εκδοχές και πιθανές επεκτάσεις του σεναρίου για μελλοντική αξιοποίηση (π.χ. για άλλες ηλικιακές ομάδες).]", bibliography_desc: "Βιβλιογραφία", bibliography_desc_placeholder: "[Καταγράφονται οι βιβλιογραφικές πηγές που αξιοποιήθηκαν, εφόσον υπάρχουν.]", worksheets_desc: "Φύλλα εργασίας", worksheets_desc_placeholder: "[Περιγράψτε το φύλλο εργασίας. Αφήστε περιθώρια αυτενέργειας, κριτικής σκέψης και δημιουργικότητας. Διατυπώστε με σαφήνεια το είδος του παραδοτέου κειμένου.]",
+                addHour: "Προσθήκη Διδακτικής Ώρας", teachingHour: "Διδακτική Ώρα", removeHour: "Αφαίρεση Ώρας", addActivity: "Προσθήκη Δραστηριότητας", removeActivity: "Αφαίρεση Δραστηριότητας", activity: "Δραστηριότητα", activityTitle: "Τίτλος Δραστηριότητας", activityTitle_placeholder: "[επιλέγουμε έναν περιγραφικό τίτλο]", activityDuration: "Διάρκεια", activityDuration_placeholder: "[π.χ. 15 λεπτά]", activityType: "Είδος δραστηριότητας", activityType_placeholder: "[π.χ. παιχνίδι ρόλων, συζήτηση, project]", classOrganization: "Οργάνωση τάξης", classOrganization_placeholder: "[π.χ. εργασία σε ομάδες, ατομική]", teacherRole: "Ρόλος και ενέργειες εκπαιδευτικού", teacherRole_placeholder: "[π.χ. διδακτικός, ενθαρρυντικός, υποστηρικτικός, συντονιστικός]", studentActions: "Ενέργειες μαθητή", studentActions_placeholder: "[περιγράφουμε τι καλείται να κάνει ο μαθητής και πώς θα προκύψει η μάθηση]", sourcesTools: "Πηγές - Εργαλεία", sourcesTools_placeholder: "[καταγράφουμε τις πηγές του ψηφιακού εκπαιδευτικού περιεχομένου]", activityOutcomes: "Αποτελέσματα της δραστηριότητας", activityOutcomes_placeholder: "[ποιο/ποια από τα αρχικά αναμενόμενα αποτελέσματα αναμένεται να επιτευχθούν]",
+                scenarioFor: "Εκπαιδευτικό Σενάριο",
+                addDescriptor: "Προσθήκη Δείκτη Επικοινωνιακής Επάρκειας", selectLevel: "Επιλογή Επιπέδου", insertSelected: "Εισαγωγή Επιλεγμένων", readingComp: "Κατανόηση Γραπτού Λόγου", writingProd: "Παραγωγή Γραπτού Λόγου και Γραπτή Διάδραση", writtenMed: "Γραπτή Διαμεσολάβηση", listeningComp: "Κατανόηση Προφορικού Λόγου", oralProd: "Παραγωγή Προφορικού Λόγου και Προφορική Διάδραση", oralMed: "Προφορική Διαμεσολάβηση",
+            },
+            fr: {
+                appTitle: "Créateur de Scénarios Pédagogiques", newScenario: "Nouveau Scénario", printPDF: "Imprimer en PDF", blockLibrary: "Bibliothèque de Blocs", canvasTitle: "Votre Scénario Pédagogique", canvasInstruction: "Sélectionnez des blocs pour commencer.", enterApp: "Entrer",
+                introText1: "Cette application aide les éducateurs à concevoir des scénarios pédagogiques détaillés pour les langues étrangères. Bien que les scénarios soient rédigés en grec, vous pouvez, si vous le souhaitez, les rédiger en anglais, allemand ou français.",
+                introText2: "Construisez votre scénario avec des blocs modulaires, organisez-les et imprimez le document final en PDF. Bonne rédaction!",
+                introSignature1: "Avec mes salutations confraternelles,", introSignature2: "Panagiotis Domvros", introSignature3: "Professeur d'Anglais – Théâtrologue", introSignature4: "Formateur TIC", introSignature5: "Directeur du 1er Collège de Pylaia",
+                moveUp: "Monter", moveDown: "Descendre", removeBlock: "Supprimer",
+                basicInfo: "Identité du Scénario", studentProfile: "Profil des Élèves", languageLevel: "Niveau de Compétence", rationale: "Justification du Scénario", learningOutcomes: "Résultats d'Apprentissage", detailedDescription: "Description Détaillée", evaluationImpact: "Évaluation et Impact", proposals: "Propositions et Extensions", bibliography: "Bibliographie", worksheets: "Fiches de Travail",
+                scenarioTitle: "Titre du scénario", creator: "Créateur", subject: "Matière", textbookLink: "Lien avec le manuel", duration: "Durée", prerequisites: "Connaissances Préalables", studentProfile_desc: "Profil des Élèves", languageLevel_select: "Niveau de Compétence", rationale_desc: "Justification", outcomes_subject: "a) Matière", outcomes_tech: "b) Usage de la technologie", outcomes_process: "c) Processus d'apprentissage", evaluationType: "Type d'évaluation", scenarioImpact: "Impact du scénario", proposals_desc: "Propositions", bibliography_desc: "Bibliographie", worksheets_desc: "Fiches de Travail",
+                addHour: "Ajouter une Heure", teachingHour: "Heure de Cours", removeHour: "Supprimer l'Heure", addActivity: "Ajouter une Activité", removeActivity: "Supprimer l'Activité", activity: "Activité", activityTitle: "Titre de l'activité", activityDuration: "Durée (minutes)", activityType: "Type d'activité", classOrganization: "Organisation de la classe", teacherRole: "Rôle de l'enseignant", studentActions: "Actions de l'élève", sourcesTools: "Sources - Outils", activityOutcomes: "Résultats", scenarioFor: "Scénario Pédagogique",
+                addDescriptor: "Ajouter un descripteur", selectLevel: "Sélectionner le niveau", insertSelected: "Insérer la sélection",
+            },
+            de: {
+                appTitle: "Szenario-Ersteller für den Unterricht", newScenario: "Neues Szenario", printPDF: "Als PDF drucken", blockLibrary: "Block-Bibliothek", canvasTitle: "Ihr Unterrichtsszenario", canvasInstruction: "Wählen Sie Blöcke aus, um zu beginnen.", enterApp: "Starten",
+                introText1: "Diese Anwendung hilft Pädagogen, detaillierte Unterrichtsszenarien für Fremdsprachen zu entwerfen. Obwohl die Szenarien auf Griechisch verfasst sind, können Sie sie auf Wunsch auch auf Englisch, Deutsch oder Französisch schreiben.",
+                introText2: "Bauen Sie Ihr Szenario mit modularen Blöcken auf, ordnen Sie sie an und drucken Sie das fertige Dokument als PDF. Viel Spaß beim Schreiben!",
+                introSignature1: "Mit kollegialer Wertschätzung,", introSignature2: "Panagiotis Domvros", introSignature3: "Englischlehrer – Theaterwissenschaftler", introSignature4: "IKT-Trainer", introSignature5: "Schulleiter des 1. Gymnasiums von Pylaia",
+                moveUp: "Nach oben", moveDown: "Nach unten", removeBlock: "Entfernen",
+                basicInfo: "Szenario-Identität", studentProfile: "Schülerprofil", languageLevel: "Sprachniveau", rationale: "Begründung des Szenarios", learningOutcomes: "Erwartete Lernergebnisse", detailedDescription: "Detaillierte Beschreibung", evaluationImpact: "Bewertung & Wirkung", proposals: "Vorschläge & Erweiterungen", bibliography: "Bibliographie", worksheets: "Arbeitsblätter",
+                scenarioTitle: "Titel des Szenarios", creator: "Ersteller", subject: "Fachgebiet", textbookLink: "Bezug zum Lehrwerk", duration: "Dauer", prerequisites: "Voraussetzungen", studentProfile_desc: "Schülerprofil", languageLevel_select: "Sprachniveau", rationale_desc: "Begründung", outcomes_subject: "a) Fachinhalt", outcomes_tech: "b) Technologieeinsatz", outcomes_process: "c) Lernprozess", evaluationType: "Art der Bewertung", scenarioImpact: "Wirkung des Szenarios", proposals_desc: "Vorschläge", bibliography_desc: "Bibliographie", worksheets_desc: "Arbeitsblätter",
+                addHour: "Stunde hinzufügen", teachingHour: "Unterrichtsstunde", removeHour: "Stunde entfernen", addActivity: "Aktivität hinzufügen", removeActivity: "Aktivität entfernen", activity: "Aktivität", activityTitle: "Titel der Aktivität", activityDuration: "Dauer (Minuten)", activityType: "Art der Aktivität", classOrganization: "Klassenorganisation", teacherRole: "Rolle des Lehrers", studentActions: "Handlungen des Schülers", sourcesTools: "Quellen - Werkzeuge", activityOutcomes: "Ergebnisse", scenarioFor: "Unterrichtsszenario",
+                addDescriptor: "Deskriptor hinzufügen", selectLevel: "Niveau auswählen", insertSelected: "Auswahl einfügen",
+            }
+        };
+
+        // --- DESCRIPTORS DATA ---
+        const descriptors_el = {
+            a1: {
+                readingComp: ["Να κατανοούν που αναφέρεται ένα σύντομο, πολύ απλά δομημένο πληροφοριακό ή περιγραφικό κείμενο αυθεντικού λόγου (ανακοίνωσης, πινακίδας, καταλόγου, αφίσας, σημειώματος, ηλεκτρονικής επιστολής) το οποίο αναφέρεται σε τυπικές καταστάσεις ή ανάγκες της καθημερινής ζωής.", "Να εντοπίζουν συγκεκριμένες πληροφορίες σε λίστες ή σύντομα κείμενα με περιορισμένο λεξιλόγιο, απλές γραμματικές δομές και τυποποιημένα προτασιακά σχήματα.", "Να απαντούν στα Ελληνικά σε ερωτήσεις που αφορούν συγκεκριμένα νοήματα του ξενόγλωσσου κειμένου.", "Να κατανοούν απλές προτάσεις οδηγιών (π.χ. πώς να κατασκευάσει κανείς κάτι) ή κατευθύνσεων (π.χ. πώς να πάει από το σημείο Χ στο Υ µε τα πόδια ή µε μέσο μεταφοράς), ή απλούς σχολιασμούς σε φωτογραφίες ενταγμένες σε ιστότοπους κοινωνικής δικτύωσης (π.χ. facebook, ή google+), αποθετήρια φωτογραφιών (π.χ. picasa), διαβάζοντάς τις μία - μία και ξαναδιαβάζοντάς τις, αν χρειάζεται.", "Να αναγνωρίζουν αριθμούς, οικεία ονόματα (χωρών, πόλεων, γνωστών προσώπων, κ.λπ.), απλούς προσδιορισμούς χρόνου (επιρρήματα όπως «χθες», «σήμερα», «αύριο», ημερομηνίες, ώρες, κ.ο.κ.), τόπου (τοποθεσίες, διευθύνσεις) και ποσότητας (αριθμούς, τιμές).", "Να κατανοούν τη σημασία κοινών διεθνοποιημένων λέξεων, φράσεων και όρων που σχετίζονται με τις νέες τεχνολογίες (π.χ. email, fax, tv, κ.λπ.).", "Να αναγνωρίζουν το περιβάλλον χρήσης τυποποιημένων εκφράσεων (π.χ. ότι την πινακίδα «Μην πατάτε το γρασίδι» τη βρίσκουμε σε κάποιο πάρκο).", "Να κατανοούν τη σημασία μεμονωμένων λέξεων ή φράσεων με βάση τα άμεσα συμφραζόμενα ή το ευρύτερο επικοινωνιακό περιβάλλον όπου αυτές εμφανίζονται.", "Να έχουν επίγνωση απλών γλωσσικών στοιχείων για τη σύνδεση των προτάσεων (παρατακτικών συνδέσμων, επιρρημάτων).", "Να συλλέγουν πληροφορίες για πρόσωπα, αντικείμενα, τοποθεσίες από ένα ή περισσότερα σύντομα πληροφοριακά κείμενα και να τις ταξινομούν."],
+                writingProd: ["Να συντάσσουν απλές προτάσεις δίνοντας πληροφορίες για τον εαυτό τους, την οικογένειά τους, τους φίλους ή γνωστούς τους ή το άμεσο περιβάλλον τους, (π.χ. πού μένουν, τί τους περιβάλλει, µε τί ασχολούνται, κ.λπ.) ή να συμπληρώνουν (π.χ. σε έντυπο ξενοδοχείου ή έντυπο για αγορά κάποιου προϊόντος, σε αίτηση, κ.λπ.) τα προσωπικά τους στοιχεία, όπως όνομα, ηλικία, ημερομηνία γέννησης, εθνικότητα, διεύθυνση κ.ο.κ.", "Να συντάσσουν σύντομα κείμενα διαπροσωπικής επικοινωνίας (φιλική επιστολή, κάρτα, σημείωμα, ηλεκτρονικό μήνυμα) στέλνοντας χαιρετισμούς (π.χ. από διακοπές), δίνοντας ή ζητώντας πληροφορίες από άλλους.", "Να περιγράφουν καθημερινές τους συνήθειες, τους οικείους τους ανθρώπους ή και άγνωστα πρόσωπα (υπαρκτά ή φανταστικά), χρησιμοποιώντας ένα περιορισμένο ρεπερτόριο λέξεων και γραμματικών δομών.", "Να προσθέτουν λέξεις ως σχόλιο σε φωτογραφία στο facebook ή στο flickr.", "Να συμπληρώνουν απαντήσεις σ’ ένα ερωτηματολόγιο, κουίζ ή σταυρόλεξο ή να ολοκληρώνουν ένα σύντομο πληροφοριακό κείμενο (π.χ. κείμενο ενός φυλλαδίου οδηγιών).", "Να διατυπώνουν μια στοιχειώδη αφήγηση συνδέοντας τις φράσεις και προτάσεις με απλούς συνδέσμους ή επιρρήματα («και», «αλλά», «ή», «μετά», κ.ο.κ.).", "Να συνθέτουν ένα σύντομο κείμενο τυπικής διαπροσωπικής επικοινωνίας (γράμμα, κάρτα, σημείωμα, ηλεκτρονικό μήνυμα), αξιοποιώντας πληροφορίες από διαφορετικές πηγές (κείμενα, οπτικό υλικό, κ.λπ.)."],
+                writtenMed: ["Να αποδίδουν σε ένα ξενόγλωσσο κείμενο λέξεις/φράσεις που ακούν ή διαβάζουν σε ελληνόφωνο κείμενο (διαφορετικού τύπου από το ελληνόφωμο).", "Με αφορμή γραπτό ή προφορικό κείμενο στην Ελληνική (π.χ. συνέντευξη μιας τραγουδίστριας) να απαντούν γραπτά στην ξένη γλώσσα σε ερωτήματα σχετικά με πληροφορίες που περιλαμβάνει το κείμενο.", "Να χρησιμοποιούν στοιχεία από ένα ελληνικό κείμενο που ακούν ή διαβάζουν (π.χ. ανακοίνωση αναχωρήσεων - αφίξεων, ταμπέλα, αφίσα, χάρτη) σε ένα σημείωμα, ηλεκτρονικό μήνυμα, κ.λπ. στην ξένη γλώσσα.", "Με αφορμή γραπτές ή προφορικές οδηγίες στα Ελληνικά να απαντούν σε απλά ερωτήματα στην ξένη γλώσσα χρησιμοποιώντας τυποποιημένες εκφράσεις και απλό λεξιλόγιο."],
+                listeningComp: ["Να απαντούν σε απλά ερωτήματα στην ξένη γλώσσα (ή σε πιο σύνθετα ερωτήματα στην Ελληνική) που αφορούν το περιεχόμενο σύντομης εκφοράς λόγου (καθαρά ηχογραφημένης), όπως π.χ. ερωταποκρίσεων, εντολών (δασκάλου, γυμναστή, γιατρού κ.λπ.), είδησης, κ.λπ.", "Να κατανοούν πολύ βασικές και τυποποιημένες εκφράσεις που χρησιμοποιούνται σε καθημερινές συνθήκες διαπροσωπικής επικοινωνίας (π.χ. χαιρετισμούς, συστάσεις, κ.λπ.).", "Να κατανοούν συγκεκριμένες πληροφορίες (προσωπικά στοιχεία του ομιλητή ή πληροφορίες σχετικές με το άμεσο οικογενειακό περιβάλλον του), διατυπωμένες με απλό λεξιλόγιο και τυποποιημένες προτασιακές δομές.", "Να ακούν και να τοποθετούν στη σωστή σειρά απλές προτάσεις οδηγιών (π.χ. πώς να κατασκευάσει κανείς κάτι) ή κατευθύνσεων (π.χ. πώς να πάει από το σημείο Χ στο Υ µε τα πόδια ή µε μέσο μεταφοράς).", "Να κατανοούν τη σημασία κοινών διεθνοποιημένων λέξεων, φράσεων και όρων που σχετίζονται με τις νέες τεχνολογίες (π.χ. e - mail, fax, tv, service).", "Να αναγνωρίζουν αριθμούς, οικεία ονόματα, απλούς προσδιορισμούς τόπου, χρόνου και ποσότητας, όταν συλλαβίζονται, και να μετατρέπουν σωστά στοιχεία του φωνημικού συστήματος στο γραφηματικό (να ακούν και να γράφουν ένα μήνυμα που υπαγορεύεται).", "Να ταξινομούν γενικές ή ειδικές πληροφορίες που περιέχονται σε ένα ή περισσότερα κείμενα (π.χ. να κατηγοριοποιούν τα φρούτα και ζώα, χαρακτηριστικά ενός αγοριού και ενός κοριτσιού, κ.λπ.)."],
+                oralProd: ["Να απαντούν και να θέτουν απλές ερωτήσεις που αφορούν σε άμεσες ανάγκες καθημερινής επικοινωνίας (π.χ. να ζητούν ή να δίνουν προσωπικές πληροφορίες ή πληροφορίες σχετικά το άμεσο περιβάλλον τους, την οικογένειά τους, κ.λπ.).", "Να διατυπώνουν μια στοιχειώδη αφήγηση συνδέοντας τις φράσεις και προτάσεις με απλούς συνδέσμους ή επιρρήματα («και», «αλλά», «ή», «μετά»).", "Να χειρίζονται σωστά την έννοια του χρόνου (χρονικά επιρρήματα, ημερομηνίες, ώρες κ.λπ.), του τόπου και της ποσότητας (αριθμούς, τιμές) κ.λπ.", "Να περιγράφουν άτομα, αντικείμενα τοποθεσίες, χρησιμοποιώντας λεξιλόγιο υψηλής συχνότητας και πολύ απλά προτασιακά σχήματα.", "Να χρησιμοποιούν καθημερινές εκφράσεις ευγενικού χαιρετισμού, συστάσεων και αποχαιρετισμού («γεια σου, τί κάνετε σήμερα», «παρακαλώ, μπορείς μήπως…», «ευχαριστώ για όλα», «λυπάμαι πολύ» κ.λπ.).", "Να ζητούν βοήθεια ή διευκρινίσεις σε συγκεκριμένες καθημερινές περιστάσεις χρησιμοποιώντας πολύ βασικές προτάσεις.", "Να ικανοποιούν πολύ βασικές ανάγκες επικοινωνίας με την προϋπόθεση ότι ο συνομιλητής τους είναι πρόθυμος να επαναλάβει ή να αναδιατυπώσει τις φράσεις του μιλώντας αργά και καθαρά προκειμένου να βοηθήσει την επικοινωνία."],
+                oralMed: ["Να αποδίδουν σε ένα ξενόγλωσσο κείμενο λέξεις/φράσεις που ακούν σε ελληνόφωνο διάλογο ή μονόλογο.", "Με αφορμή γραπτό ή προφορικό κείμενο στην Ελληνική (π.χ. αγγελία, διαφήμιση) να απαντούν στην ξένη γλώσσα σε προφορικό ερώτημα που αφορά τη μορφή του, το περιβάλλον στο οποίο θα το συναντούσε κάποιος, κ.λπ.", "Να χρησιμοποιούν στοιχεία από ένα ελληνόφωνο κείμενο που ακούν ή διαβάζουν (π.χ. ανακοίνωση αναχωρήσεων - αφίξεων, ταμπέλα, αφίσα, χάρτη) σ’ ένα ξενόγλωσσο μήνυμα.", "Με αφορμή γραπτές ή προφορικές οδηγίες στα Ελληνικά να απαντούν σε απλά ερωτήματα στην ξένη γλώσσα χρησιμοποιώντας τυποποιημένες εκφράσεις και απλό λεξιλόγιο."]
+            },
+            a2: {
+                readingComp: ["Να κατανοούν το περιεχόμενο σύντομου κειμένου π.χ. επιστολής, ανακοίνωσης, αγγελίας, καταλόγου, προσωπικού ιστολόγιου (blog) κ.λπ., το οποίο αναφέρεται σε καταστάσεις καθημερινής ρουτίνας και μπορεί να συνοδεύεται από εικόνες, πίνακες ή απλά διαγράμματα.", "Να εντοπίζουν σε ένα σύντομο πληροφοριακό κείμενο (διαφήμιση, ωρολόγιο πρόγραμμα, πίνακα δρομολογίων, κανονισμό ασφαλείας, κ.λπ.) εύκολα προβλέψιμες πληροφορίες (σε μορφή λίστας ή μη) σχετικές με τον τόπο, το χρόνο ή την ποσότητα.", "Να αναγνωρίζουν το είδος ενός κειμένου (ότι πρόκειται για προσωπική επιστολή, σημείωμα, ωρολόγιο πρόγραμμα, αγγελία, ανακοίνωση σε δημόσιο χώρο, κ.λπ.) και στοιχεία του περιβάλλοντος χρήσης του, το συντάκτη, τον αποδέκτη, τον επικοινωνιακό σκοπό που εξυπηρετεί.", "Να συνάγουν τη στάση του συντάκτη ενός κειμένου ερμηνεύοντας απλά γλωσσικά στοιχεία όπως τη χρήση των επιθέτων.", "Να έχουν βασική επίγνωση του αντωνυμικού συστήματος και του καταληκτικού συστήματος του ρήματος.", "Να έχουν βασική επίγνωση των μορφολογικών χαρακτηριστικών ουσιαστικών και επιθέτων (γένος, πτώση, αριθμός) και της γραμματικής συμφωνίας σε απλές ονοματικές δομές.", "Να κατανοούν την συνοπτική περιγραφή ενός βίντεο στο youtube.", "Να κατανοούν το αποτέλεσμα μίας απλής αναζήτησης σε μηχανή αναζήτησης (π.χ. google)."],
+                writingProd: ["Να δίνουν ή να ζητούν πληροφορίες σχετικά με ένα οικείο θέμα (όπως το περιεχόμενο ενός βιβλίου, μιας ταινίας κ.λπ.) και να διατυπώνουν ή να ζητούν μία γνώμη (π.χ. είναι ένα ενδιαφέρον βιβλίο/μια πολύ αστεία ταινία), χωρίς ωστόσο αναλυτική εξήγηση ή αιτιολόγηση.", "Να παρουσιάζουν σε ορισμένη επικοινωνιακή περίσταση και σε ορισμένους αποδέκτες ιδέες ή προτάσεις για την επίλυση ενός απλού προβλήματος ή να εκφράζουν παράπονα για την ύπαρξη συγκεκριμένου προβλήματος.", "Να γράφουν σύντομα βιογραφικά σημειώματα ή βιογραφίες για πραγματικά ή φανταστικά πρόσωπα.", "Να αφηγούνται μια σύντομη ιστορία χρησιμοποιώντας σωστά τους χρόνους των ρημάτων για να δηλώσουν τη χρονική ακολουθία των γεγονότων.", "Να αποδίδουν το γενικό νόημα ενός ή περισσοτέρων σύντομων κειμένων ή να συνοψίζουν τα κύρια σημεία του/τους, αξιοποιώντας γλωσσικά στοιχεία (λεξικά και γραμματικά) που χρησιμοποιούνται σε αυτό/αυτά."],
+                writtenMed: ["Με ερέθισμα ένα απλό γραπτό κείμενο στην Ελληνική να απαντούν στην ξένη γλώσσα σε ερωτήματα που αφορούν το γενικό ή τα επιμέρους νοήματά του.", "Να διαβάζουν σύντομα και απλά κείμενα στα Ελληνικά και να απαντούν γραπτά στην ξένη γλώσσα σε ερωτήματα σχετικά με το επικοινωνιακό τους περιβάλλον (προέλευση, σκοπό, αποδέκτη, κ.λπ.).", "Να χρησιμοποιούν κείμενα στην Ελληνική που αφορούν σε καταστάσεις καθημερινής ζωής (κατάλογο εστιατορίου, αφίσα βιβλίου, κ.λπ.) για να γράψουν ένα αντίστοιχο κείμενο στην ξένη γλώσσα με διαφορετικές πληροφορίες.", "Να δίνουν στην ξένη γλώσσα περιφραστικούς ορισμούς εννοιών που τους δίνονται στα Ελληνικά."],
+                listeningComp: ["Να κατανοούν το βασικό νόημα σύντομων πληροφοριακών ή περιγραφικών κειμένων (αγγελιών, ανακοινώσεων, καθαρά ηχογραφημένων τηλεφωνικών μηνυμάτων) που αφορούν σε δραστηριότητες καθημερινής ρουτίνας, σε ζητήματα προσωπικά ή οικογενειακά, ή σε πλευρές του άμεσου περιβάλλοντος του ομιλητή (π.χ. τοπική γεωγραφία, αγορές, χόμπι, κ.λπ.).", "Να κατανοούν τα κύρια σημεία αποσπασμάτων από τηλεοπτικά ή ραδιοφωνικά προγράμματα σχετικά με θέματα της επικαιρότητας, εφόσον ο λόγος είναι απλός και καθαρός.", "Να απαντήσουν σε απλά ερωτήματα σχετικά με το μήνυμα που διατυπώνει ένα βίντεο στο παρακολουθούν στο youtube.", "Να κατανοούν απλές οδηγίες κατασκευής αντικειμένων ή οδηγίες χρήσης οικιακών συσκευών ή οδηγίες κατευθύνσεων (π.χ. πώς να πάει κανείς από το σημείο Χ στο Υ).", "Να συνάγουν τη στάση του ομιλητή βάσει γλωσσικών αλλά και εξωγλωσσικών στοιχείων, όπως του επιτονισµού.", "Να αναγνωρίζουν το είδος ενός κειμένου και επιμέρους στοιχεία του περιβάλλοντος χρήσης του, το συντάκτη, τον αποδέκτη, τον επικοινωνιακό σκοπό που εξυπηρετεί."],
+                oralProd: ["Να ανταλλάσσουν πληροφορίες ή απόψεις με τους συνομιλητές τους αναφορικά με δραστηριότητες καθημερινής ρουτίνας (ταξίδια, φαγητό, ψώνια, διασκέδαση, μέσα μεταφοράς, τηλεόραση, σχολείο κ.λπ.) σε σύντομες και προβλέψιμες κοινωνικές συνδιαλλαγές.", "Να περιγράφουν καθημερινές τους συνήθειες (π.χ. πού συχνάζουν, τί αγοράζουν στο σούπερ μάρκετ), οικείους τους ανθρώπους ή και άγνωστα πρόσωπα (υπαρκτά ή φανταστικά), χρησιμοποιώντας περιορισμένο ρεπερτόριο λέξεων και γραμματικών δομών.", "Να προτείνουν στο/στους συνομιλητή(/ές) τους λύσεις για κάποιο πολύ απλό πρόβλημα, έστω και αν δεν έχουν την ευχέρεια να εμπλακούν σε εκτενή συζήτηση σχετικά με αυτές.", "Να αποδίδουν το γενικό νόημα ενός ή περισσοτέρων κειμένων αξιοποιώντας τα λεξικογραμματικά στοιχεία που χρησιμοποιούνται σε αυτό/ αυτά."],
+                oralMed: ["Με ερέθισμα ένα απλό προφορικό κείμενο στην Ελληνική να απαντούν στην ξένη γλώσσα σε ερωτήματα που αφορούν το γενικό ή τα επιμέρους νοήματά του.", "Να ακούν σύντομους διαλόγους ή άλλου τύπου προφορικά κείμενα στην Ελληνική και να απαντούν στην ξένη γλώσσα σε ερωτήματα που αφορούν το επικοινωνιακό τους πλαίσιο, δηλ. ποιός είναι ο ομιλητής και ποιός ο ακροατής, ο τόπος και ο χρόνος της συνομιλίας ή ομιλίας, κ.λπ.", "Να εξηγούν ελληνικές λέξεις ή εκφράσεις ενός ελληνόγλωσσου κειμένου στην ξένη γλώσσα.", "Να δίνουν στην ξένη γλώσσα περιφραστικούς ορισμούς εννοιών που τους δίνονται στα Ελληνικά."]
+            },
+            b1: {
+                readingComp: ["Να κατανοούν ένα απλά δομημένο κείμενο (άρθρο εφημερίδας, συνέντευξη, κείμενο τουριστικού οδηγού ή πληροφοριακού φυλλαδίου, εκλαϊκευμένο κείμενο τύπου, επιστολή, απόσπασμα διηγήματος ή μυθιστορήματος) το οποίο αναφέρεται σε θέματα καθημερινής ζωής (οικογένεια, χόμπι, ενδιαφέροντα, εργασία, ταξίδια, τρέχοντα γεγονότα ή εκδηλώσεις) και να αντιλαμβάνονται τη γενική ιδέα, το θέμα που πραγματεύεται και τη βασική οργάνωση των νοημάτων του.", "Να εντοπίζουν πληροφορίες που περιέχονται σε απλά γραφήματα ή σε πίνακες που συνοδεύουν κείμενα µε οικεία θέματα (π.χ. εκλαϊκευμένα κείμενα τύπου) και σε άλλα πολυμεσικά κείμενα (π.χ. χάρτες με υπερσυνδέσμους σε ενδιαφέρουσες τοποθεσίες).", "Να κατανοούν απλές περιγραφές γεγονότων, συναισθημάτων ή εμπειριών.", "Να κατανοούν τα συμπεράσματα που ακολουθούν την έκθεση των νοημάτων ενός απλού άρθρου.", "Να κατανοούν απλές οδηγίες χρήσης οικιακών συσκευών.", "Να συμπληρώνουν λέξεις ή φράσεις που λείπουν από ένα κείμενο µμε βάση τα άμεσα συμφραζόμενα.", "Να συνδέουν κατακερματισμένες φράσεις ή κομμάτια ενός κατακερματισμένου κειμένου, λαμβάνοντας υπόψη εκείνα τα γλωσσικά στοιχεία που υπηρετούν τη συνοχή και συνεκτικότητά του, δηλ. συνδέσμους (αλλά, επειδή, όταν, κ.λπ.), επιρρηματικές φράσεις (πρώτα απ’ όλα, αρχικά, στη συνέχεια, επιπλέον) ή ρηματικούς τύπους (τελειώνοντας, συνοψίζοντας), κ.λπ.", "Να συνδέουν διαφορετικά κείμενα μεταξύ τους ή τίτλο με υπότιτλο ή υπότιτλο με το αρχικό τμήμα ενός κειμένου λαμβάνοντας υπόψη νοηματικούς ή και γραμματικούς δείκτες.", "Να βάζουν στη σωστή σειρά μέρη ενός κείμενου τα οποία εμφανίζονται ανακατεμένα, αναγνωρίζοντας την αλληλουχία νοημάτων και λαμβάνοντας υπόψη τα γλωσσικά στοιχεία που προσδίδουν στο κείμενο συνοχή.", "Να πλοηγηθούν και να κατανοήσουν το περιεχόμενο ενός ιστότοπου."],
+                writingProd: ["Να αφηγούνται μια ιστορία, να περιγράφουν γεγονότα, εμπειρίες, συναισθήματα, μελλοντικούς στόχους και προγραμματισμένα σχέδια, να εκθέτουν καθημερινά προβλήματα συντάσσοντας ένα σύντομο κείμενο με απλή δομή (π.χ. προσωπική επιστολή, μήνυμα σε φιλικό πρόσωπο, κ.λπ.).", "Να δίνουν αναλυτικές πληροφορίες για τον εαυτό τους (π.χ. σχετικά με σπουδές, εργασιακή εμπειρία) σε μορφή σύντομου βιογραφικού σημειώματος.", "Να ανταλλάσσουν πληροφορίες για καθημερινά κοινωνικά θέματα, να προτείνουν ή να σχολιάζουν πιθανές λύσεις για ένα πρόβλημα και να διατυπώνουν συμπεράσματα.", "Να προσθέτουν απλά σχόλια σε κείμενα ιστολόγιου ή σε καταχώρηση στο facebook.", "Να αξιοποιούν ηλεκτρονικά λεξικά και thesauruses για να διηγηθούν γραπτά μια προσωπική εμπειρία.", "Να διατυπώνουν και να εξηγούν με συντομία την άποψή τους ή να ανταλλάσσουν απόψεις για θέματα που τους ενδιαφέρουν (π.χ. για το περιεχόμενο μιας ταινίας ή ενός βιβλίου).", "Να παράγουν συνεκτικά κείμενα με λογικές συνδέσεις και νοηματική συνάφεια των επιμέρους προτάσεων. Να αξιοποιούν σωστά τους κατάλληλους γλωσσικούς δείκτες συνοχής όπως αναφορικές προτάσεις, αντωνυμίες, ελλειπτικές δομές.", "Να συνθέτουν ή να συνοψίζουν πληροφορίες από ποικίλες πηγές συντάσσοντας ένα νέο, ορθά δομημένο και συνεκτικό κείμενο."],
+                writtenMed: ["Να μεταφέρουν γραπτά στην ξένη γλώσσα τη βασική ιδέα ή τα βασικά νοήματα κειμένου διατυπωμένου στην Ελληνική.", "Να συμπεριλαμβάνουν σε κείμενο που γράφουν στην ξένη γλώσσα πληροφορίες από ένα ή περισσότερα ελληνόγλωσσα κείμενα, προσαρμόζοντας τις πληροφορίες στο νέο τους επικοινωνιακό περιβάλλον.", "Να απαντούν στην ξένη γλώσσα σε ερωτήματα σχετικά με τον λόγο που έχει γραφτεί ένα ελληνόγλωσσο κείμενο, σε ποιόν απευθύνεται, ποιά είναι η στάση του συγγραφέα στο θέμα και γιατί, κ.λπ.", "Να συνοψίζουν ή να συνθέτουν τα κύρια σημεία ενός ή περισσοτέρων ελληνόφωνων κειμένων που αφορούν σε οικεία θέματα (προσωπικά, επαγγελματικά, κοινωνικά) στην ξένη γλώσσα."],
+                listeningComp: ["Να κατανοούν ένα σύντομο διάλογο μεταξύ δύο φυσικών ομιλητών της γλώσσας - στόχου σχετικά με ζητήματα της καθημερινής ζωής (επαγγελματικά, κοινωνικά, κ.ά.), όταν ο λόγος είναι απλός και χωρίς ιδιαιτερότητες προφοράς.", "Να κατανοούν το βασικό θέμα αλλά και ειδικές πληροφορίες σε σύντομα αποσπάσματα από τηλεοπτικά ή ραδιοφωνικά προγράμματα που αναφέρονται σε θέματα της επικαιρότητας.", "Να κατανοούν το γενικό νόημα και τις επιμέρους πληροφορίες μιας ομιλίας σε εκλαϊκευμένο λόγο που αναφέρεται σε οικείο σε αυτούς θέμα.", "Να κατανοούν απλές οδηγίες εγχειριδίων χρήσης οικιακών ή άλλων συσκευών."],
+                oralProd: ["Να συζητούν (με έναν ή περισσότερους συνομιλητές) για οικεία ζητήματα της καθημερινής ζωής (προσωπικά, επαγγελματικά, κοινωνικά).", "Να περιγράφουν γεγονότα ή καταστάσεις µε βάση κάποιο οπτικό ερέθισμα ή να αφηγούνται μια ιστορία και να διατυπώνουν υποθέσεις σχετικά με αυτή.", "Να περιγράφουν εμπειρίες, συναισθήματα, μελλοντικούς στόχους και προγραμματισμένα σχέδια παράγοντας σύντομα αλλά συνεκτικά προφορικά κείμενα.", "Να προτείνουν λύσεις για την αντιμετώπιση ενός απλού προβλήματος, εξηγώντας τις με συντομία, ή να εκφράζουν παράπονα για την ύπαρξη ενός προβλήματος.", "Να διατυπώνουν την άποψή τους ή την αντίθεσή τους με την άποψη που έχει ήδη διατυπώσει ο συνομιλητής τους.", "Να συνοψίζουν ή να συνθέτουν τα κύρια σημεία ενός ή περισσοτέρων κειμένων που αφορούν σε οικεία θέματα (προσωπικά, επαγγελματικά, κοινωνικά)."],
+                oralMed: ["Να μεταφέρουν προφορικά στην ξένη γλώσσα τη βασική ιδέα ενός προφορικού ή γραπτού κειμένου διατυπωμένου στην Ελληνική, διακρίνοντάς την παράλληλα από τις δευτερεύουσες πληροφορίες.", "Να συμπεριλαμβάνουν σε δικό τους προφορικό κείμενο στην ξένη γλώσσα πληροφορίες από ένα ή περισσότερα ελληνόγλωσσα γραπτά κείμενα, προσαρμόζοντας τις πληροφορίες στο νέο τους επικοινωνιακό περιβάλλον.", "Να διατυπώνουν στην ξένη γλώσσα με πολύ απλά λόγια ένα σύνθετο μήνυμα στην ξένη γλώσσα.", "Να ανταλλάσσουν πληροφορίες με συνομιλητή που αντλούν από ελληνικά κείμενα."]
+            },
+            b2: {
+                readingComp: ["Να κατανοούν το περιεχόμενο ενός κειμένου δημόσιου λόγου (άρθρου εφημερίδας/τύπου, γραπτής αναφοράς) στο οποίο διατυπώνονται θέσεις ή απόψεις σχετικές με ποικίλους τομείς κοινωνικής εμπειρίας και να εντοπίζουν σε αυτό επιμέρους πληροφορίες.", "Να αντιλαμβάνονται τον επικοινωνιακό σκοπό ενός δομημένου κειµένου και πώς η διάταξη των νοημάτων και των πληροφοριών εξυπηρετεί το σκοπό αυτό.", "Να κατανοούν κείμενα με ικανό εύρος λεξιλογίου σχετικού με θέματα γενικού ενδιαφέροντος, στα οποία μπορεί να γίνεται αναφορά σε συγκεκριμένες αλλά και αφηρημένες έννοιες.", "Να συνάγουν τη σημασία λέξεων ή ιδιωματικών εκφράσεων με βάση τα άμεσα συμφραζόμενα ή το ευρύτερο επικοινωνιακό πλαίσιο όπου αυτές εμφανίζονται.", "Να συνάγουν στοιχεία σχετικά με την κοινωνική ή άλλη ιδιότητα του συντάκτη ή του αποδέκτη ενός κειμένου ή τη μεταξύ τους σχέση.", "Να εντοπίζουν επιμέρους πληροφορίες σε ένα κείμενο, διατυπωμένες ρητά ή και υπαινικτικά.", "Να κατανοούν γραπτές οδηγίες ή εντολές οι οποίες περιέχουν ειδικές/τεχνικές πληροφορίες.", "Να έχουν επίγνωση των τρόπων σύνδεσης των προτάσεων (παρατακτική, υποτακτική σύνδεση) και της νοηματικής αλληλουχίας των μερών ενός κειμένου.", "Να αντικαθιστούν λέξεις του κειμένου με συνώνυμες ή να παραφράζουν μέρη του κειμένου αξιοποιώντας τα άμεσα συμφραζόμενα.", "Να κρατούν γραπτές σημειώσεις στην Ελληνική από κείμενο που διάβασαν ή άκουσαν στην ξένη γλώσσα."],
+                writingProd: ["Να παράγουν ορθά δομημένα και συνεκτικά κείμενα (επιστολές, άρθρα, κ.λπ.) χρησιμοποιώντας ικανό εύρος λεξιλογίου σχετικού με θέματα κοινού ενδιαφέροντος.", "Να εκθέτουν με λεπτομέρεια και σαφήνεια, να σχολιάζουν ή να συζητούν διαφορετικές πλευρές ενός ζητήματος (π.χ. θετικά και αρνητικά σημεία) χρησιμοποιώντας ποικιλία γραμματικών δομών και συνώνυμων λέξεων προκειμένου να αποφεύγουν επαναλήψεις.", "Να παρουσιάζουν ένα βιβλίο, ένα κινηματογραφικό έργο ή μια θεατρική παράσταση, διατυπώνοντας ή ανταλλάσοντας απόψεις και αιτιολογώντας τις με κατάλληλα επιχειρήματα.", "Να συντάσσουν μια έκθεση ή αναφορά, παρουσιάζοντας με σαφήνεια τα κύρια και δευτερεύοντα στοιχεία του θέματος στο οποίο αφορά και διατυπώνοντας συμπεράσματα.", "Να παρουσιάζουν ιδέες ή προτάσεις για την αντιμετώπιση ενός προβλήματος, αναφέροντας και εξηγώντας τα πλεονεκτήματα και μειονεκτήματα καθεμιάς από τις προτεινόμενες λύσεις.", "Να περιγράφουν γεγονότα και ειδήσεις, συνθέτοντας πληροφορίες από διαφορετικές πηγές.", "Να υποβάλλουν γραπτά αιτήματα ή παράπονα σε επίσημο ύφος (σε επιστολή, ηλεκτρονικό μήνυμα, επαγγελματικό σημείωμα, κ.λπ.) και να ζητούν ή να παρέχουν οι ίδιοι πληροφορίες, διευκρινίσεις ή εξηγήσεις για κάποιο προσωπικό ή κοινωνικό ζήτημα.", "Να παρουσιάζουν περιληπτικά τα σημαντικότερα σημεία ενός κειμένου, προσαρμόζοντας το κείμενο που παράγουν σε συγκεκριμένες συνθήκες επικοινωνίας ή επικοινωνιακό περιβάλλον.", "Να αναπτύξει κείμενο για ένα προσωπικό ζήτημα στο facebook."],
+                writtenMed: ["Να συνθέτουν στο γραπτό λόγο ένα ξενόγλωσσο κείµενο που να συµπτύσσει ή να απλοποιεί ή να προσαρμόζει στην περίσταση πληροφορίες, από κείµενο γραµµένο στην Ελληνική.", "Να συνθέτουν ένα γραπτό κείμενο στην ξένη γλώσσα που να επεκτείνει το περιεχόμενο ενός κειμένου γραμμένου στα Ελληνικά.", "Να κάνουν περίληψη ενός γραπτού σύντομου και απλού ελληνόφωνου κειμένου στην ξένη γλώσσα μεταφέροντας στο γραπτό λόγο ομαδοποιημένες τις πληροφορίες που εμφανίζουν να έχουν κάποια σύνδεση μεταξύ τους.", "Να μετατρέπουν στο γραπτό λόγο πληροφορίες που παρουσιάζονται με τη μορφή οπτικού ερεθίσματος (πχ. σχεδιάγραμμα, πίνακας με ποσοστά, εικόνα κ.λπ.) σε λεκτικές και να τις μεταφέρουν σε οργανωμένο κείμενο.", "Να διατυπώνουν στην ξένη γλώσσα με διαφορετικά λόγια ή διαφορετικό ύφος ένα προφορικό ή γραπτό μήνυμα στην Ελληνική χρησιμοποιώντας απλές γραμματικές δομές και πλούσιο λεξιλόγιο."],
+                listeningComp: ["Να κατανοούν τα κύρια σημεία προφορικών κειμένων (π.χ. ραδιοφωνικών ή τηλεοπτικών εκπομπών, ταινιών, κ.λπ.) που αφορούν σε θέματα ευρύτερου ενδιαφέροντος και να εντοπίζουν συγκεκριμένες πληροφορίες σε αυτά, εφόσον χρησιμοποιείται η επίσημη μορφή της γλώσσας - στόχου χωρίς διαλεκτικές ιδιαιτερότητες.", "Να κατανοούν τη δομή μιας εκτενούς ομιλίας, ενός διαλόγου ή μιας συζήτησης, όπου συμμετέχουν και αναπτύσσουν επιχειρήματα ομιλητές που έχουν άριστη γνώση της γλώσσας - στόχου και οι οποίοι τη χρησιμοποιούν είτε ως μητρική είτε ως ξένη.", "Να συνάγουν στοιχεία σχετικά με την κοινωνική ή άλλη ιδιότητα του ομιλητή/των ομιλητών σε ένα προφορικό κείμενο ή τη μεταξύ τους σχέση.", "Να κατανοούν κείμενα απλού ακαδημαϊκού λόγου (π.χ. διαλέξεις, συζητήσεις επιστημονικού περιεχομένου, κ.λπ.) στα οποία μπορεί να γίνεται αναφορά σε αφηρημένες/θεωρητικές έννοιες ή και σε τεχνικούς όρους."],
+                oralProd: ["Να περιγράφουν γεγονότα, καταστάσεις ή εμπειρίες, εκθέτοντας με σαφήνεια και λεπτομέρεια διαφορετικές πλευρές τους (θετικά ή αρνητικά σημεία).", "Να παίρνουν ενεργό μέρος σε συζητήσεις για θέματα κοινού ενδιαφέροντος, να διατυπώνουν τις απόψεις τους, να τις εξηγούν και να επιχειρηματολογούν για να τις υποστηρίξουν ή να σχολιάζουν τις απόψεις των συνομιλητών τους.", "Να παρουσιάζουν ένα βιβλίο ή ένα λογοτεχνικό, κινηματογραφικό (ή άλλο) έργο ή γεγονός, συνθέτοντας πληροφορίες από διαφορετικές πηγές και αναφέροντας την προσωπική τους εμπειρία, αν έχουν.", "Να συζητούν με ευχέρεια λόγου και αμεσότητα σχετικά με θέματα ευρύτερου κοινωνικού ενδιαφέροντος σχολιάζοντας διαφορετικές οπτικές τους και δίνοντας παραδείγματα για να διασαφήσουν έννοιες αφηρημένες ή θεωρητικές.", "Να χρησιμοποιούν κατάλληλες στρατηγικές επικοινωνίας για να εισάγουν το θέμα μιας συζήτησης, να ζητήσουν και να πάρουν τον λόγο ή να ολοκληρώσουν ομαλά μια συζήτηση."],
+                oralMed: ["Να παραφράζουν συγκεκριμένες πληροφορίες που εμφανίζονται σε ελληνόγλωσσα κείμενα για να τις εντάξουν σε κείμενο στην ξένη γλώσσα, με τρόπο κατάλληλο για το νέο τους επικοινωνιακό περιβάλλον.", "Να εντάσσουν με τρόπο κατάλληλο ιδέες και νοήματα ενός ελληνόγλωσσου κειμένου σε ένα ξενόγλωσσο κείμενο διαφορετικού τύπου, κειμενικού ύφους, κ.λπ.", "Να ανταλλάσσουν πληροφορίες με συνομιλητή που αντλούν από ελληνικά κείμενα.", "Χρησιμοποιώντας την ξένη γλώσσα, να συνοψίζουν προφορικά τα κύρια σημεία ενός ή περισσοτέρων ελληνικών κειμένων που διαβάζουν."]
+            },
+            c1: {
+                readingComp: ["Να κατανοούν ένα σύνθετο κείμενο σχετικά μεγάλης έκτασης, το οποίο αφορά σε κοινωνικά, επιστημονικά θέματα.", "Να συνάγουν τη στάση του συντάκτη σχετικά με κάποιο ζήτημα (βεβαιότητα, αμφιβολία, πεποίθηση, δισταγμό, επιφύλαξη, κ.λπ.) και να εντοπίζουν τα γλωσσικά στοιχεία με τα οποία δηλώνεται η στάση αυτή.", "Nα διακρίνουν τη διαφορά μεταξύ πληροφορίας και εκτίμησης ή ερμηνείας του συντάκτη σχετικά με γεγονότα που περιγράφονται σε ένα κείμενο.", "Να συνάγουν στοιχεία αναφορικά με το περιβάλλον χρήσης ενός κειμένου, τους εμπλεκόμενους στην επικοινωνιακή περίσταση στην οποία αφορά αλλά και την επικοινωνιακή του αξία.", "Nα συσχετίζουν ή να αντιπαραβάλλουν ή να συνοψίζουν πληροφορίες που περιέχονται σε ένα ή περισσότερα κείμενα με βάση συγκεκριμένα κριτήρια.", "Να εντοπίζουν πληροφορίες σε ένα ή περισσότερα κείμενα προκειμένου να τις αξιοποιήσουν ώστε να επιτελέσουν ένα έργο, να λύσουν κάποιο πρόβλημα ή να απαντήσουν σε συγκεκριμένο ερώτημα.", "Να ορίζουν τη σημασία λέξεων και (ιδιωματικών) εκφράσεων, με βάση τα άμεσα συμφραζόμενα και το επικοινωνιακό περιβάλλον του κειμένου.", "Να κατανοούν με βάση τα συμφραζόμενα τη σημασιοδοτική λειτουργία των γραμματικών δομών σε ένα κείμενο (τη λειτουργία μιας ερώτησης ως απαίτησης ή προσταγής, μιας δήλωσης ως υπενθύμισης ή ως προειδοποίησης, κ.λπ.).", "Να αναγνωρίζουν σύνθετα γλωσσικά στοιχεία που εξυπηρετούν τη συνοχή ενός κειμένου (αναφορά, έλλειψη ή υποκατάσταση).", "Να αναγνωρίζουν τα γλωσσικά μέσα που χρησιμοποιούνται για την οργάνωση των νοημάτων ενός κειμένου (δηλ. για εισαγωγή, μετάβαση από ένα θέμα σε άλλο, προσθήκη νέας πληροφορίας, αναφορά σε παλαιότερη πληροφορία, προσθήκη παραδείγματος ή παραπομπής, επεξήγηση ή διευκρίνιση, συμπέρασμα)."],
+                writingProd: ["Να συντάσσουν εκτενή, συνεκτικά κείμενα (άρθρα, αναφορές, κ.λπ.) οργανώνοντας σύνθετα νοήματα και ανακεφαλαιώνοντας, όπου είναι απαραίτητο.", "Να κάνουν κατάλληλες υφολογικές επιλογές ανάλογα με την περίσταση επικοινωνίας στην οποία αφορά ένα κείμενο, τον επικοινωνιακό στόχο του και τη σχέση μεταξύ συντάκτη - αποδέκτη.", "Να αναλύουν τις πλευρές ενός σύνθετου ζητήματος (θετικά και αρνητικά στοιχεία) χρησιμοποιώντας μεγάλο εύρος λεξιλογίου και επεξεργασμένες γραμματικές δομές και προτασιακά σχήματα.", "Να διατυπώνουν την άποψή τους, παραθέτοντας επιχειρήματα ή και προβάλλοντας αντεπιχειρήματα προκειμένου να πείσουν κάποιον που έχει διαφορετική άποψη.", "Να παραθέτουν παραδείγματα ή άλλου τύπου στοιχεία για να στηρίξουν ή να αιτιολογήσουν μια θέση ή για να διασαφηνίσουν την άποψή τους.", "Να περιγράφουν με λεπτομέρεια γεγονότα ή καταστάσεις που σχετίζονται με ένα κείμενο που τους δίνεται ως ερέθισμα.", "Να διευκρινίζουν, να αναλύουν ή να εξηγούν μια γενική διατύπωση, μια ιδέα, ένα επιμέρους θέμα.", "Να διατυπώνουν την προσωπική τους εκτίμηση ή ερμηνεία αναφορικά με μια κατάσταση ή ένα γεγονός, καθιστώντας σαφή τη βεβαιότητα ή την επιφύλαξή τους.", "Να δίνουν σαφείς και λεπτομερείς οδηγίες ενεργειών ή να διατυπώνουν ένα συγκεκριμένο σχέδιο δράσης.", "Να διατυπώνουν όρους, συνθήκες ή προϋποθέσεις για την ισχύ μιας συμφωνίας, την αποδοχή μιας πρόσκλησης, αίτησης, κ.λπ."],
+                writtenMed: ["Να συνάγουν τη γενική στάση/θέση/γνώμη του συγγραφέα σύνθετου γραπτού κειμένου στην Ελληνική και να τη μεταφέρουν στην ξένη γλώσσα, παραπέμποντας παράλληλα σε συγκεκριμένα σημεία του κειμένου.", "Να συγκεντρώνουν υλικό από διαφορετικές πηγές στην ελληνική γλώσσα, να επιλέγουν τα μηνύματα που εξυπηρετούν τον επικοινωνιακό τους στόχο και να παράγουν ένα κείμενο ή να συνθέτουν μια εργασία (project) στην ξένη γλώσσα.", "Να διατυπώνουν με διαφορετικά λόγια μήνυμα ή μηνύματα που είναι γραμμένα στα Ελληνικά χρησιμοποιώντας σχετικά σύνθετες γραμματικές δομές και πλούσιο λεξιλόγιο.", "Να κάνουν γραπτή περίληψη στην ξένη γλώσσα ενός εκτενούς και σύνθετου ελληνόγλωσσου γραπτού ή προφορικού κειμένου.", "Να εντοπίζουν πιθανή σύνδεση μεταξύ πληροφοριών είτε ρητά είτε υπαινικτικά διατυπωμένων που βρίσκονται διάσπαρτες σε ελληνικό κείμενο και να τις χρησιμοποιούν για να συνθέσουν ένα δομημένο κείμενο στην ξένη γλώσσα.", "Να χρησιμοποιούν πληροφορίες από ένα ελληνικό κείμενο για να παράγουν ένα άλλο στην ξένη γλώσσα που θα ενσωματώνει όμως επαρκώς και δικές τους πρόσθετες πληροφορίες.", "Να μετατρέπουν πληροφορίες που παρουσιάζονται με τη μορφή οπτικού ερεθίσματος (πχ. σχεδιάγραμμα, πίνακας με ποσοστά, εικόνα κ.λπ.) σε λεκτικές και να τις ενσωματώνουν με κατάλληλο για την επικοινωνιακή περίσταση τρόπο στο ξενόγλωσσο κείμενο συνδέοντάς τες με άλλες σχετικές."],
+                listeningComp: ["Να κατανοούν σύνθετα και συναγόμενα νοήματα που περιέχονται σε ένα εκτενές κείμενο, το οποίο αφορά σε κοινωνικά, επιστημονικά θέματα.", "Να εντοπίζουν πληροφορίες σε ένα προφορικό κείμενο, ακόμα και όταν υπάρχουν δυσκολίες ή ιδιαιτερότητες στην προφορά ή όταν πρόκειται για μη καθαρά ηχογραφημένο λόγο.", "Να συσχετίζουν ή να αντιπαραβάλλουν πληροφορίες που περιέχονται σε ένα ή περισσότερα κείμενα με βάση συγκεκριμένα κριτήρια και να τις αξιοποιούν ώστε να επιτελέσουν ένα έργο, να λύσουν κάποιο πρόβλημα ή να απαντήσουν σε συγκεκριμένο ερώτημα.", "Να συνάγουν τη στάση ενός ή περισσοτέρων ομιλητών σχετικά με κάποιο ζήτημα, ακόμα και όταν δεν δηλώνεται ρητά ή δεν είναι προφανής."],
+                oralProd: ["Να αναλύουν σύνθετα ζητήματα χρησιμοποιώντας μεγάλο εύρος λεξιλογίου και επεξεργασμένες γραμματικές δομές και προτασιακά σχήματα.", "Να διατυπώνουν με σαφήνεια μια άποψη παραθέτοντας παραδείγματα για να τη στηρίξουν ή να την επεξηγήσουν.", "Να δίνουν σαφείς και λεπτομερείς οδηγίες ενεργειών αναδιατυπώνοντας τις φράσεις τους, όταν δεν είναι απολύτως κατανοητές στο συνομιλητή τους.", "Να συνεισφέρουν σε μια συζήτηση αποτελεσματικά, διατυπώνοντας με ακρίβεια τις απόψεις τους, σχολιάζοντας τις απόψεις των συνομιλητών, παρέχοντας ή ζητώντας διευκρινήσεις και ανακεφαλαιώνοντας, όπου είναι απαραίτητο.", "Να διατυπώνουν τις ιδέες ή σκέψεις τους με σαφήνεια και χωρίς περιφραστικές διατυπώσεις."],
+                oralMed: ["Να χρησιμοποιούν πληροφορίες από ένα ελληνικό κείμενο για να παράγουν ένα άλλο στην ξένη γλώσσα που θα ενσωματώνει όμως επαρκώς και δικές τους πρόσθετες πληροφορίες.", "Να συνάγουν τη γενική στάση/θέση/γνώμη ενός ελληνόγλωσσου ομιλητή και να την εξηγούν στην ξένη γλώσσα παραθέτοντας παραδείγματα ή συγκεκριμένα στοιχεία από όσα άκουσαν ή διάβασαν.", "Να συγκεντρώνουν υλικό από διαφορετικές ελληνόγλωσσες πηγές, επιλέγοντας τα μηνύματα που υπηρετούν τον επικοινωνιακό τους στόχο και να αναπτύσσουν διάλογο με συνομιλητή για να επιτύχουν συγκεκριμένο επικοινωνιακό στόχο στην ξένη γλώσσα.", "Να διατυπώνουν με διαφορετικά λόγια προφορικό ή γραπτό μήνυμα ή μηνύματα στα Ελληνικά χρησιμοποιώντας σχετικά σύνθετες γραμματικές δομές και πλούσιο λεξιλόγιο."]
+            }
+        };
+
+        // --- FUNCTIONS ---
+
+        const setLanguage = (lang) => {
+            const langData = translations[lang] || translations.el;
+            document.querySelectorAll('[data-lang-key]').forEach(el => {
+                const key = el.dataset.langKey;
+                if (langData[key]) {
+                     if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') {
+                        const placeholderKey = `${el.dataset.langKeyPlaceholder}`;
+                        if (lang === 'el' && translations.el[placeholderKey]) { el.placeholder = translations.el[placeholderKey]; } 
+                        else { el.placeholder = ''; }
+                     }
+                    if (el.tagName !== 'INPUT' && el.tagName !== 'TEXTAREA' && el.tagName !== 'SELECT') { el.innerHTML = langData[key]; }
+                }
+            });
+            document.querySelectorAll('label[data-lang-key]').forEach(label => {
+                const key = label.dataset.langKey;
+                if (langData[key]) { label.innerHTML = langData[key]; }
+            });
+            document.querySelectorAll('.move-block-up').forEach(btn => btn.title = langData.moveUp);
+            document.querySelectorAll('.move-block-down').forEach(btn => btn.title = langData.moveDown);
+            creditLine.innerHTML = langData.footerCredit || translations.el.footerCredit;
+            footerText.innerHTML = langData.footerCredit || translations.el.footerCredit;
+            document.documentElement.lang = lang;
+            languageSwitcher.value = lang;
+            introLanguageSwitcher.value = lang;
+        };
+        
+        const createField = (type, labelKey, name, placeholderKey = '', value = '') => {
+            const lang = languageSwitcher.value;
+            const langData = translations[lang] || translations.el;
+            const labelText = langData[labelKey] || labelKey;
+            let placeholderText = '';
+            if (lang === 'el' && placeholderKey && langData[placeholderKey]) { placeholderText = langData[placeholderKey]; }
+            const valueAttr = value ? `value="${value}"` : '';
+
+            if (type === 'textarea') {
+                return `<div class="mb-2 field-wrapper"><label class="block text-sm font-bold mb-1" data-lang-key="${labelKey}">${labelText}</label><textarea name="${name}" class="w-full p-2 border border-accent rounded-md" rows="4" placeholder="${placeholderText}" data-lang-key-placeholder="${placeholderKey}"></textarea></div>`;
+            }
+             if (type === 'select') {
+                 const options = `<option value="a1-" >A1-</option><option value="a1" >A1</option><option value="a1+">A1+</option><option value="a2-" >A2-</option><option value="a2" selected>A2</option><option value="a2+">A2+</option><option value="b1-" >B1-</option><option value="b1" >B1</option><option value="b1+">B1+</option><option value="b2-" >B2-</option><option value="b2" >B2</option><option value="b2+">B2+</option><option value="c1-" >C1-</option><option value="c1" >C1</option><option value="c1+">C1+</option><option value="c2-" >C2-</option><option value="c2" >C2</option>`;
+                return `<div class="mb-2 field-wrapper"><label class="block text-sm font-bold mb-1" data-lang-key="${labelKey}">${labelText}</label><select name="${name}" class="w-full p-2 border border-accent rounded-md">${options}</select></div>`;
+            }
+            return `<div class="mb-2 field-wrapper"><label class="block text-sm font-bold mb-1" data-lang-key="${labelKey}">${labelText}</label><input type="${type}" name="${name}" ${valueAttr} placeholder="${placeholderText}" class="w-full p-2 border border-accent rounded-md" data-lang-key-placeholder="${placeholderKey}"></div>`;
+        };
+
+        const getBlockHTML = (type) => {
+            const lang = languageSwitcher.value;
+            const langData = translations[lang] || translations.el;
+            let content = '';
+            switch (type) {
+                case 'basicInfo':
+                    content = createField('input', 'scenarioTitle', 'scenario-title', 'scenarioTitle_placeholder') + createField('input', 'creator', 'creator', 'creator_placeholder') + createField('input', 'subject', 'subject', 'subject_placeholder') + createField('input', 'textbookLink', 'textbook-link', 'textbookLink_placeholder') + createField('input', 'duration', 'duration', 'duration_placeholder') + createField('textarea', 'prerequisites', 'prereqs', 'prerequisites_placeholder');
+                    break;
+                case 'detailedDescription':
+                    content = `<div class="teaching-hours-list space-y-8"></div><button class="add-hour-btn mt-4 bg-accent text-accent-content p-2 rounded text-sm no-print" data-lang-key="addHour">${langData.addHour}</button>`;
+                    break;
+                 case 'learningOutcomes':
+                    content = createField('textarea', 'outcomes_subject', 'outcomes-subject', 'outcomes_subject_placeholder') +
+                            `<div class="border-t border-dashed mt-4 pt-2 no-print">
+                                <div class="flex items-center space-x-2">
+                                    <button class="toggle-descriptors-btn text-sm bg-blue-100 text-blue-800 px-3 py-1 rounded hover:bg-blue-200" data-lang-key="addDescriptor">${langData.addDescriptor}</button>
+                                    <button class="open-verbs-btn text-sm bg-gray-200 text-gray-800 px-3 py-1 rounded hover:bg-gray-300">Διατύπωση Στόχων</button>
+                                </div>
+                                <div class="descriptors-ui bg-gray-50 p-3 mt-2 border rounded" style="display: none;">
+                                    <label class="font-bold text-sm" data-lang-key="selectLevel">${langData.selectLevel}</label>
+                                    <select class="descriptor-level-select w-full p-2 border border-accent rounded-md mt-1 mb-3"> <option value="">--</option> <option value="a1">A1</option> <option value="a2">A2</option> <option value="b1">B1</option> <option value="b2">B2</option> <option value="c1">Γ1</option> </select>
+                                    <div class="descriptors-list max-h-60 overflow-y-auto text-sm space-y-3"></div>
+                                    <button class="insert-descriptors-btn mt-3 text-sm bg-green-600 text-white px-3 py-1 rounded hover:bg-green-700" data-lang-key="insertSelected">${langData.insertSelected}</button>
+                                </div>
+                             </div>` +
+                              createField('textarea', 'outcomes_tech', 'outcomes-tech', 'outcomes_tech_placeholder') +
+                              createField('textarea', 'outcomes_process', 'outcomes-process', 'outcomes_process_placeholder');
+                    break;
+                case 'evaluationImpact':
+                    content = createField('textarea', 'evaluationType', 'eval-type', 'evaluationType_placeholder') + createField('textarea', 'scenarioImpact', 'scenario-impact', 'scenarioImpact_placeholder');
+                    break;
+                case 'languageLevel':
+                    content = createField('select', 'languageLevel_select', 'lang-level');
+                    break;
+                default:
+                     const defaultFields = { studentProfile: createField('textarea', 'studentProfile_desc', 'student-profile', 'studentProfile_desc_placeholder'), rationale: createField('textarea', 'rationale_desc', 'rationale', 'rationale_desc_placeholder'), proposals: createField('textarea', 'proposals_desc', 'proposals', 'proposals_desc_placeholder'), bibliography: createField('textarea', 'bibliography_desc', 'biblio', 'bibliography_desc_placeholder'), worksheets: createField('textarea', 'worksheets_desc', 'worksheets', 'worksheets_desc_placeholder'), };
+                    content = defaultFields[type] || '';
+            }
+            const title = langData[type] || type;
+            return `<div class="plan-block bg-white rounded-lg shadow-md p-4" draggable="true" data-block-id="${blockCounter++}"> <div class="flex justify-between items-center border-b border-primary pb-2 mb-3"> <h3 class="text-lg font-bold text-primary" data-lang-key="${type}">${title}</h3> <div class="flex items-center space-x-3 no-print"> <button class="move-block-up text-gray-500 hover:text-gray-800" title="${langData.moveUp}">▲</button> <button class="move-block-down text-gray-500 hover:text-gray-800" title="${langData.moveDown}">▼</button> <button class="remove-block-btn text-red-500 hover:text-red-700 font-bold" data-lang-key="removeBlock">${langData.removeBlock}</button> </div> </div> ${content} </div>`;
+        };
+
+        const addBlock = (type) => { const placeholder = document.getElementById('canvas-placeholder'); if (placeholder) placeholder.remove(); const blockHTML = getBlockHTML(type); canvas.insertAdjacentHTML('beforeend', blockHTML); updateMoveButtons(); };
+        const createActivity = (hourNum) => { const lang = languageSwitcher.value; const langData = translations[lang] || translations.el; const activityId = ++activityCounter; const newActivity = document.createElement('div'); newActivity.className = 'activity-step border-t-2 border-dashed border-accent pt-4 mt-4'; newActivity.dataset.activityId = activityId; newActivity.innerHTML = `<div class="flex justify-between items-center mb-2"> <h5 class="font-bold text-primary" data-lang-key="activity">${langData.activity} <span class="activity-number"></span></h5> <button class="remove-activity-btn text-red-500 text-2xl font-bold no-print" title="${langData.removeActivity}">&times;</button> </div> <div class="grid grid-cols-1 md:grid-cols-2 gap-x-4"> ${createField('input', 'activityTitle', `act-title-${activityId}`, 'activityTitle_placeholder')} ${createField('input', 'activityDuration', `act-duration-${activityId}`, 'activityDuration_placeholder')} </div> ${createField('textarea', 'activityType', `act-type-${activityId}`, 'activityType_placeholder')} ${createField('textarea', 'classOrganization', `act-org-${activityId}`, 'classOrganization_placeholder')} ${createField('textarea', 'teacherRole', `act-teacher-${activityId}`, 'teacherRole_placeholder')} ${createField('textarea', 'studentActions', `act-student-${activityId}`, 'studentActions_placeholder')} ${createField('textarea', 'sourcesTools', `act-tools-${activityId}`, 'sourcesTools_placeholder')} ${createField('textarea', 'activityOutcomes', `act-outcomes-${activityId}`, 'activityOutcomes_placeholder')} `; return newActivity; };
+        const renumberActivities = (hourDiv) => { const activities = hourDiv.querySelectorAll('.activity-step'); activities.forEach((activity, index) => { activity.querySelector('.activity-number').textContent = index + 1; }); };
+        const createTeachingHour = () => { const lang = languageSwitcher.value; const langData = translations[lang] || translations.el; const newHour = document.createElement('div'); hourCounter++; newHour.className = 'teaching-hour border rounded-md p-4 bg-stone-50'; newHour.dataset.hourId = hourCounter; newHour.innerHTML = `<div class="flex justify-between items-center mb-2"> <h4 class="font-bold text-xl text-primary" data-lang-key="teachingHour">${langData.teachingHour} ${hourCounter}</h4> <button class="remove-hour-btn text-red-600 font-bold no-print" title="${langData.removeHour}">X</button> </div> <div class="activities-list space-y-4"></div> <button class="add-activity-btn mt-4 bg-green-200 text-green-800 p-2 rounded text-sm no-print" data-lang-key="addActivity">${langData.addActivity}</button> `; return newHour; };
+        const updateMoveButtons = () => { const blocks = canvas.querySelectorAll('.plan-block'); blocks.forEach((block, index) => { const upBtn = block.querySelector('.move-block-up'); const downBtn = block.querySelector('.move-block-down'); if (upBtn) upBtn.style.visibility = (index === 0) ? 'hidden' : 'visible'; if (downBtn) downBtn.style.visibility = (index === blocks.length - 1) ? 'hidden' : 'visible'; }); };
+
+        // --- EVENT LISTENERS ---
+        languageSwitcher.addEventListener('change', (e) => setLanguage(e.target.value));
+        introLanguageSwitcher.addEventListener('change', (e) => setLanguage(e.target.value));
+        enterAppBtn.addEventListener('click', () => { introPage.classList.add('hidden'); appContainer.classList.remove('hidden'); appContainer.classList.add('flex'); });
+        blockAdders.forEach(button => { button.addEventListener('click', () => addBlock(button.dataset.blockType)); });
+        
+        document.addEventListener('click', (e) => {
+            // Modal handling
+            if (e.target.id === 'evaluation-btn') { appContainer.classList.add('hidden'); evaluationCriteriaModal.classList.remove('hidden'); evaluationCriteriaModal.classList.add('flex'); }
+            if (e.target.classList.contains('open-verbs-btn')) { appContainer.classList.add('hidden'); verbCatalogModal.classList.remove('hidden'); verbCatalogModal.classList.add('flex'); }
+            if (e.target.classList.contains('close-modal-btn') || e.target.classList.contains('home-btn')) {
+                e.target.closest('.modal-container').classList.add('hidden');
+                e.target.closest('.modal-container').classList.remove('flex');
+                appContainer.classList.remove('hidden');
+            }
+        });
+
+        canvas.addEventListener('click', (e) => {
+            if (e.target.classList.contains('remove-block-btn')) { e.target.closest('.plan-block').remove(); if (!canvas.querySelector('.plan-block')) { const lang = languageSwitcher.value; const langData = translations[lang] || translations.el; document.getElementById('print-area').innerHTML = `<div id="canvas-placeholder" class="text-center text-gray-400 py-20"><h3 class="text-2xl" data-lang-key="canvasTitle">${langData.canvasTitle}</h3><p data-lang-key="canvasInstruction">${langData.canvasInstruction}</p></div>`; } updateMoveButtons(); }
+            if (e.target.classList.contains('add-hour-btn')) { const list = e.target.previousElementSibling; list.appendChild(createTeachingHour()); }
+            if (e.target.classList.contains('remove-hour-btn')) { e.target.closest('.teaching-hour').remove(); }
+            if (e.target.classList.contains('add-activity-btn')) { const hourDiv = e.target.closest('.teaching-hour'); const list = hourDiv.querySelector('.activities-list'); const newActivity = createActivity(hourDiv.dataset.hourId); list.appendChild(newActivity); renumberActivities(hourDiv); }
+            if (e.target.classList.contains('remove-activity-btn')) { const activityDiv = e.target.closest('.activity-step'); const hourDiv = activityDiv.closest('.teaching-hour'); activityDiv.remove(); renumberActivities(hourDiv); }
+            if (e.target.classList.contains('move-block-up')) { const block = e.target.closest('.plan-block'); if (block && block.previousElementSibling) { block.parentElement.insertBefore(block, block.previousElementSibling); updateMoveButtons(); } }
+            if (e.target.classList.contains('move-block-down')) { const block = e.target.closest('.plan-block'); if (block && block.nextElementSibling) { block.parentElement.insertBefore(block.nextElementSibling, block); updateMoveButtons(); } }
+            if (e.target.classList.contains('toggle-descriptors-btn')) { e.preventDefault(); const ui = e.target.closest('.flex').nextElementSibling; ui.style.display = ui.style.display === 'none' ? 'block' : 'none'; }
+            if (e.target.classList.contains('insert-descriptors-btn')) { e.preventDefault(); const ui = e.target.closest('.descriptors-ui'); const targetTextarea = ui.closest('.plan-block').querySelector('textarea[name="outcomes-subject"]'); const checked = ui.querySelectorAll('.descriptors-list input:checked'); let textToInsert = ''; checked.forEach(checkbox => { textToInsert += `• ${checkbox.parentElement.textContent.trim()}\n`; }); if (textToInsert) { targetTextarea.value += (targetTextarea.value ? '\n' : '') + textToInsert; } ui.style.display = 'none'; checked.forEach(checkbox => checkbox.checked = false); }
+        });
+        
+        canvas.addEventListener('change', (e) => {
+            if (e.target.classList.contains('descriptor-level-select')) {
+                const lang = languageSwitcher.value; const langData = translations[lang] || translations.el; const level = e.target.value; const listContainer = e.target.nextElementSibling; listContainer.innerHTML = '';
+                if (level && descriptors_el[level]) {
+                    const levelData = descriptors_el[level];
+                    for (const skillKey in levelData) {
+                        const skillName = langData[skillKey] || skillKey; let skillHTML = `<div class="skill-group mb-2"><h6 class="font-bold text-gray-700">${skillName}</h6>`;
+                        levelData[skillKey].forEach(descriptor => { skillHTML += `<label class="flex items-start font-normal"><input type="checkbox" class="mr-2 mt-1 accent-primary flex-shrink-0"><span>${descriptor}</span></label>`; });
+                        skillHTML += `</div>`; listContainer.innerHTML += skillHTML;
+                    }
+                }
+            }
+        });
+        
+        newPlanBtn.addEventListener('click', () => { const confirmationMessages = { en: 'Are you sure?', el: 'Είστε σίγουροι;', fr: 'Êtes-vous sûr?', de: 'Sind Sie sicher?' }; if (confirm(confirmationMessages[languageSwitcher.value])) { const lang = languageSwitcher.value; const langData = translations[lang] || translations.el; document.getElementById('print-area').innerHTML = `<div id="canvas-placeholder" class="text-center text-gray-400 py-20"><h3 class="text-2xl" data-lang-key="canvasTitle">${langData.canvasTitle}</h3><p data-lang-key="canvasInstruction">${langData.canvasInstruction}</p></div>`; activityCounter = 0; hourCounter = 0; } });
+        
+        printBtn.addEventListener('click', () => {
+            const printArea = document.getElementById('print-area'); const lang = languageSwitcher.value; const langData = translations[lang] || translations.el; const replacedElements = [];
+            printArea.querySelectorAll('.field-wrapper').forEach(wrapper => {
+                const input = wrapper.querySelector('input, textarea, select');
+                if (input && input.value && input.value.trim() !== '') {
+                    const printValue = document.createElement('div'); printValue.className = 'print-value';
+                    if (input.tagName === 'SELECT') { printValue.textContent = input.options[input.selectedIndex].text; } else { printValue.textContent = input.value; }
+                    wrapper.appendChild(printValue); input.classList.add('hide-on-print'); replacedElements.push({ wrapper, input, replacement: printValue });
+                } else { wrapper.classList.add('hide-on-print'); replacedElements.push({ wrapper, input: null, replacement: null }); }
+            });
+            printArea.querySelectorAll('.activity-step').forEach(step => { const inputs = step.querySelectorAll('input, textarea'); const allEmpty = Array.from(inputs).every(i => i.value.trim() === ''); if (allEmpty) { step.classList.add('hide-on-print'); replacedElements.push({ wrapper: step, input: null, replacement: null }); } });
+            const printHeader = document.createElement('div'); printHeader.className = 'text-center mb-8'; const titleInput = printArea.querySelector('input[name="scenario-title"]'); const creatorInput = printArea.querySelector('input[name="creator"]'); let titleText = titleInput && titleInput.value ? titleInput.value : langData.scenarioFor; let subtitleText = creatorInput ? creatorInput.value : ''; printHeader.innerHTML = `<h1 class="text-2xl font-bold">${titleText}</h1><h2 class="text-xl mt-1">${subtitleText}</h2>`; printArea.prepend(printHeader);
+            const printFooter = document.createElement('div'); printFooter.className = 'footer-credit-print pt-8'; printFooter.innerHTML = creditLine.innerHTML; printArea.appendChild(printFooter);
+            window.print();
+            setTimeout(() => { printHeader.remove(); printFooter.remove(); replacedElements.forEach(item => { item.wrapper.classList.remove('hide-on-print'); if (item.input) item.input.classList.remove('hide-on-print'); if (item.replacement) item.replacement.remove(); }); }, 500);
+        });
+        
+        let draggedItem = null;
+        canvas.addEventListener('dragstart', (e) => { if (e.target.classList.contains('plan-block')) { draggedItem = e.target; setTimeout(() => { e.target.classList.add('dragging'); }, 0); } });
+        canvas.addEventListener('dragend', (e) => { if (draggedItem) { draggedItem.classList.remove('dragging'); draggedItem = null; updateMoveButtons(); } });
+        canvas.addEventListener('dragover', (e) => { e.preventDefault(); const container = e.target.closest('#canvas > #print-area'); if (!container) return; const afterElement = getDragAfterElement(container, e.clientY); const draggable = document.querySelector('.dragging'); if (draggable) { if (afterElement == null) { container.appendChild(draggable); } else { container.insertBefore(draggable, afterElement); } } });
+        function getDragAfterElement(container, y) { const draggableElements = [...container.querySelectorAll('.plan-block:not(.dragging)')]; return draggableElements.reduce((closest, child) => { const box = child.getBoundingClientRect(); const offset = y - box.top - box.height / 2; if (offset < 0 && offset > closest.offset) { return { offset: offset, element: child }; } else { return closest; } }, { offset: Number.NEGATIVE_INFINITY }).element; }
+
+        setLanguage('el');
+    });
+    </script>
+</body>
+</html>
